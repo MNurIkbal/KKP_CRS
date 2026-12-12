@@ -468,39 +468,16 @@ class AES {
     }
     
     function subword($byte){
-        # menghitung panjang inputan yang sudah dikonversikan menjadi HEX
-        # jika panjang inputan 2
-        if (strlen(dechex($byte)) == 2) {
-            # konversi inputan kedalam bentuk HEX
-            # memecah inputan menjadi array
-            $hex 	= str_split(dechex($byte));
-            
-            # karakter ke-1 menjadi index baris
-            $r		= hexdec($hex[0]);
-            # karakter ke-2 menjadi index kolom
-            $c		= hexdec($hex[1]);			
-        } else {
-            # jika panjang inputan 1
-            $r = 0;
-            # inputan menjadi index kolom
-            $c = $byte;
-        }
-        
-        # mengembalikan nilai table sBox berdasarkan index baris & kolom
-        # r : baris | c : kolom
+        $byte = $byte & 0xFF;
+        $r = ($byte >> 4) & 0x0F;
+        $c = $byte & 0x0F;
         return $this->sBox[$r][$c];
     }
     
     function invSub($byte){
-        if (strlen(dechex($byte)) == 2) {
-            $hex 	= str_split(dechex($byte));
-            $r		= hexdec($hex[0]);
-            $c		= hexdec($hex[1]);			
-        } else {
-            $r = 0;
-            $c = $byte;
-        }
-        
+        $byte = $byte & 0xFF;
+        $r = ($byte >> 4) & 0x0F;
+        $c = $byte & 0x0F;
         return $this->invSBox[$r][$c];
     }
     

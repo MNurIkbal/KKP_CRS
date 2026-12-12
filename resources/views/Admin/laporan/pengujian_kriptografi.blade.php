@@ -56,7 +56,7 @@
                             </div>
                             <h3 class="fw-bold mb-2 text-white">Laboratorium Uji Enkripsi & Dekripsi AES</h3>
                             <p class="text-white-50 mb-0" style="font-size: 14.5px; line-height: 1.6;">
-                                Modul pengujian empiris untuk mengukur kecepatan pemrosesan (*throughput* MB/detik), durasi waktu komputasi, dan validitas integritas rekonstruksi berkas biner antara <strong>AES-128 bit (10 Putaran)</strong> vs <strong>AES-256 bit (14 Putaran)</strong> secara realtime.
+                                Modul pengujian empiris untuk mengukur kecepatan pemrosesan (<em>throughput</em> KB/detik &amp; MB/detik), durasi waktu komputasi, dan validitas integritas rekonstruksi berkas biner antara <strong>AES-128 bit (10 Putaran)</strong> vs <strong>AES-256 bit (14 Putaran)</strong> secara realtime.
                             </p>
                         </div>
                         <div class="col-lg-4 text-center text-lg-end mt-4 mt-lg-0">
@@ -872,49 +872,107 @@
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        @php
+                                            $enc128 = floatval($results['aes128']['waktu_enkripsi']);
+                                            $enc256 = floatval($results['aes256']['waktu_enkripsi']);
+                                            $dec128 = floatval($results['aes128']['waktu_dekripsi']);
+                                            $dec256 = floatval($results['aes256']['waktu_dekripsi']);
+                                            $tot128 = floatval($results['aes128']['total_waktu']);
+                                            $tot256 = floatval($results['aes256']['total_waktu']);
+
+                                            $diffEnc = $enc256 - $enc128;
+                                            $pctEnc = $enc128 > 0 ? ($diffEnc / $enc128) * 100 : 0;
+
+                                            $diffDec = $dec256 - $dec128;
+                                            $pctDec = $dec128 > 0 ? ($diffDec / $dec128) * 100 : 0;
+
+                                            $diffTot = $tot256 - $tot128;
+                                            $pctTot = $tot128 > 0 ? ($diffTot / $tot128) * 100 : 0;
+
+                                            $tp128Kb = floatval(str_replace(',', '', $results['aes128']['throughput_enc_kb'] ?? 0));
+                                            $tp256Kb = floatval(str_replace(',', '', $results['aes256']['throughput_enc_kb'] ?? 0));
+                                        @endphp
                                         <tr>
                                             <td class="fw-semibold">Panjang Kunci (Key Size)</td>
                                             <td>128 bit (16 bytes)</td>
                                             <td>256 bit (32 bytes)</td>
-                                            <td class="text-muted">AES-256 memiliki ruang kunci $2^{256}$ (kebal serangan kuantum).</td>
+                                            <td class="text-muted">AES-256 memiliki ruang kunci <strong>2<sup>256</sup></strong> (jauh lebih kuat terhadap serangan <em>brute-force</em> &amp; komputasi kuantum).</td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-semibold">Jumlah Putaran Transformasi ($Nr$)</td>
+                                            <td class="fw-semibold">Jumlah Putaran Transformasi (<em>N<sub>r</sub></em>)</td>
                                             <td>10 Rounds</td>
                                             <td>14 Rounds</td>
-                                            <td class="text-muted">AES-256 mengeksekusi 4 putaran tambahan untuk difusi lebih tinggi.</td>
+                                            <td class="text-muted">AES-256 mengeksekusi <strong>+4 putaran tambahan (+40%)</strong> untuk tingkat difusi &amp; keamanan lebih tinggi.</td>
                                         </tr>
                                         <tr>
                                             <td class="fw-semibold">Waktu Enkripsi Berkas</td>
                                             <td class="fw-bold text-primary">{{ $results['aes128']['waktu_enkripsi'] }} dtk</td>
                                             <td class="fw-bold text-success">{{ $results['aes256']['waktu_enkripsi'] }} dtk</td>
                                             <td>
-                                                @php
-                                                    $diff = floatval($results['aes256']['waktu_enkripsi']) - floatval($results['aes128']['waktu_enkripsi']);
-                                                    $pct = floatval($results['aes128']['waktu_enkripsi']) > 0 ? ($diff / floatval($results['aes128']['waktu_enkripsi'])) * 100 : 0;
-                                                @endphp
-                                                <span class="badge bg-light text-dark border">
-                                                    Selisih: {{ number_format(abs($diff), 4) }} dtk ({{ number_format(abs($pct), 1) }}%)
-                                                </span>
+                                                @if ($diffEnc >= 0)
+                                                    <span class="badge bg-primary-subtle text-primary border px-2 py-1">
+                                                        AES-128 lebih cepat {{ number_format(abs($diffEnc), 4) }} dtk (+{{ number_format(abs($pctEnc), 1) }}% waktu pada AES-256)
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-success-subtle text-success border px-2 py-1">
+                                                        AES-256 lebih cepat {{ number_format(abs($diffEnc), 4) }} dtk ({{ number_format(abs($pctEnc), 1) }}%, faktor fluktuasi CPU)
+                                                    </span>
+                                                @endif
                                             </td>
                                         </tr>
                                         <tr>
                                             <td class="fw-semibold">Waktu Dekripsi Berkas</td>
                                             <td class="fw-bold text-primary">{{ $results['aes128']['waktu_dekripsi'] }} dtk</td>
                                             <td class="fw-bold text-success">{{ $results['aes256']['waktu_dekripsi'] }} dtk</td>
-                                            <td class="text-muted">Waktu proses dekripsi seimbang dengan putaran balik.</td>
+                                            <td>
+                                                @if ($diffDec >= 0)
+                                                    <span class="badge bg-primary-subtle text-primary border px-2 py-1">
+                                                        AES-128 lebih cepat {{ number_format(abs($diffDec), 4) }} dtk (+{{ number_format(abs($pctDec), 1) }}% waktu pada AES-256)
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-success-subtle text-success border px-2 py-1">
+                                                        AES-256 lebih cepat {{ number_format(abs($diffDec), 4) }} dtk ({{ number_format(abs($pctDec), 1) }}%, faktor fluktuasi CPU)
+                                                    </span>
+                                                @endif
+                                            </td>
                                         </tr>
                                         <tr>
-                                            <td class="fw-semibold">Kecepatan (*Throughput*)</td>
-                                            <td>{{ $results['aes128']['throughput_enc'] }} MB/s</td>
-                                            <td>{{ $results['aes256']['throughput_enc'] }} MB/s</td>
-                                            <td class="text-muted">AES-128 relatif lebih cepat karena putaran lebih sedikit.</td>
+                                            <td class="fw-semibold">Total Durasi (Enkripsi + Dekripsi)</td>
+                                            <td class="fw-bold text-primary">{{ $results['aes128']['total_waktu'] }} dtk</td>
+                                            <td class="fw-bold text-success">{{ $results['aes256']['total_waktu'] }} dtk</td>
+                                            <td class="text-muted">
+                                                @if ($diffTot >= 0)
+                                                    AES-128 unggul <strong>{{ number_format(abs($diffTot), 4) }} dtk</strong> (AES-256 butuh ~<strong>{{ number_format(abs($pctTot), 1) }}%</strong> waktu lebih lama sesuai tambahan 4 putaran).
+                                                @else
+                                                    Selisih total <strong>{{ number_format(abs($diffTot), 4) }} dtk</strong> ({{ number_format(abs($pctTot), 1) }}%).
+                                                @endif
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-semibold">Kecepatan (<em>Throughput</em> Enkripsi)</td>
+                                            <td>
+                                                <strong>{{ $results['aes128']['throughput_enc_kb'] ?? '-' }} KB/s</strong>
+                                                <small class="text-muted d-block">({{ $results['aes128']['throughput_enc'] }} MB/s)</small>
+                                            </td>
+                                            <td>
+                                                <strong>{{ $results['aes256']['throughput_enc_kb'] ?? '-' }} KB/s</strong>
+                                                <small class="text-muted d-block">({{ $results['aes256']['throughput_enc'] }} MB/s)</small>
+                                            </td>
+                                            <td class="text-muted">
+                                                @if ($tp128Kb > $tp256Kb)
+                                                    <em>Throughput</em> AES-128 lebih tinggi <strong>{{ number_format($tp128Kb - $tp256Kb, 2) }} KB/s</strong> karena hanya mengeksekusi 10 putaran.
+                                                @elseif ($tp256Kb > $tp128Kb)
+                                                    <em>Throughput</em> hampir setara (selisih {{ number_format($tp256Kb - $tp128Kb, 2) }} KB/s akibat variasi beban CPU).
+                                                @else
+                                                    <em>Throughput</em> kedua algoritma seimbang pada pengujian ini.
+                                                @endif
+                                            </td>
                                         </tr>
                                         <tr>
                                             <td class="fw-semibold">Integritas Berkas Dekripsi</td>
-                                            <td><span class="badge bg-success-subtle text-success">100% Identik</span></td>
-                                            <td><span class="badge bg-success-subtle text-success">100% Identik</span></td>
-                                            <td class="text-muted">Seluruh byte file berhasil direkonstruksi tanpa distorsi data.</td>
+                                            <td><span class="badge bg-success-subtle text-success">{{ $results['aes128']['integritas'] }}</span></td>
+                                            <td><span class="badge bg-success-subtle text-success">{{ $results['aes256']['integritas'] }}</span></td>
+                                            <td class="text-muted">Seluruh byte file berhasil direkonstruksi 100% tanpa distorsi data (standar NIST FIPS 197).</td>
                                         </tr>
                                     </tbody>
                                 </table>

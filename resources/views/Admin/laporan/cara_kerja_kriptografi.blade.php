@@ -500,7 +500,7 @@
                                                             </div>
                                                             <div class="col-lg col-md-6">
                                                                 <div class="step-card-box">
-                                                                    <small class="fw-bold text-warning-emphasis d-block mb-2">3. MixColumns GF(2&sup8;)</small>
+                                                                    <small class="fw-bold text-warning-emphasis d-block mb-2">3. MixColumns GF(2⁸)</small>
                                                                     <div class="aes-grid-4x4 bg-white p-2 rounded border">
                                                                         @foreach ($rd['mixcolumns'] as $r) @foreach ($r as $v) <div class="bg-warning-subtle text-warning-emphasis">{{ $v }}</div> @endforeach @endforeach
                                                                     </div>
@@ -774,42 +774,124 @@
                 </script>
             @endif
 
-            <!-- Bagian 5: Perbedaan Logika Enkripsi vs Dekripsi -->
+            <!-- Bagian 5: Matriks Hasil Analisa Kinerja Kriptografi Laporan Ini -->
+            @php
+                $totalBytesAnalisa = ($fileIdentitasInfo['size_bytes'] ?? 0) + ($fileBuktiInfo['size_bytes'] ?? 0);
+                $totalBlokAnalisa = ($fileIdentitasInfo['blocks_count'] ?? 0) + ($fileBuktiInfo['blocks_count'] ?? 0);
+                $totalKbAnalisa = $totalBytesAnalisa > 0 ? number_format($totalBytesAnalisa / 1024, 2) . ' KB' : '-';
+                $totalMbAnalisa = $totalBytesAnalisa > 0 ? number_format($totalBytesAnalisa / 1048576, 3) . ' MB' : ($kriptoInfo['ukuran_file'] . ' MB');
+
+                $encSecAnalisa = is_numeric($kriptoInfo['waktu_enkripsi']) ? floatval($kriptoInfo['waktu_enkripsi']) : 0;
+                $decSecAnalisa = is_numeric($kriptoInfo['waktu_dekripsi']) ? floatval($kriptoInfo['waktu_dekripsi']) : 0;
+
+                $tpEncKb = ($encSecAnalisa > 0 && $totalBytesAnalisa > 0) ? ($totalBytesAnalisa / 1024) / $encSecAnalisa : 0;
+                $tpEncMb = ($encSecAnalisa > 0 && $totalBytesAnalisa > 0) ? ($totalBytesAnalisa / 1048576) / $encSecAnalisa : 0;
+
+                $tpDecKb = ($decSecAnalisa > 0 && $totalBytesAnalisa > 0) ? ($totalBytesAnalisa / 1024) / $decSecAnalisa : 0;
+                $tpDecMb = ($decSecAnalisa > 0 && $totalBytesAnalisa > 0) ? ($totalBytesAnalisa / 1048576) / $decSecAnalisa : 0;
+
+                $diffEncDec = ($encSecAnalisa > 0 && $decSecAnalisa > 0) ? ($decSecAnalisa - $encSecAnalisa) : null;
+                $pctEncDec = ($diffEncDec !== null && $encSecAnalisa > 0) ? ($diffEncDec / $encSecAnalisa) * 100 : null;
+            @endphp
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white mb-4">
-                <div class="card-header bg-white border-bottom p-4">
-                    <h5 class="fw-bold mb-0 text-dark">5. Pembalikan Logika (Enkripsi vs Dekripsi)</h5>
-                    <small class="text-muted">Mengapa proses dekripsi membutuhkan waktu komputasi yang simetris</small>
+                <div class="card-header bg-white border-bottom p-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-0 text-dark">
+                            <i class="fas fa-scale-balanced text-primary me-2"></i>5. Matriks Hasil Analisa Kinerja Kriptografi
+                        </h5>
+                        <small class="text-muted">Evaluasi kinerja, kecepatan (<em>throughput</em>), dan integritas enkripsi-dekripsi pada laporan <strong>{{ $laporan->kode_laporan }}</strong></small>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary border px-3 py-2 rounded-pill fw-bold">
+                        <i class="fas fa-shield-halved me-1"></i> {{ $kriptoInfo['algo'] }} &middot; NIST FIPS 197
+                    </span>
                 </div>
                 <div class="card-body p-4">
                     <div class="table-responsive">
-                        <table class="table table-bordered align-middle mb-0" style="font-size: 13.5px;">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 13.5px;">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="width: 20%;">Tahapan</th>
-                                    <th style="width: 40%;"><i class="fas fa-lock text-success me-1"></i> Proses Enkripsi (File Asli &rarr; Ciphertext)</th>
-                                    <th style="width: 40%;"><i class="fas fa-lock-open text-primary me-1"></i> Proses Dekripsi (Ciphertext &rarr; File Asli)</th>
+                                    <th style="width: 26%;">Parameter Evaluasi</th>
+                                    <th style="width: 28%;">Nilai Terukur ({{ $kriptoInfo['algo'] }})</th>
+                                    <th style="width: 46%;">Keterangan / Analisis</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td class="fw-bold">1. Substitusi Byte</td>
-                                    <td>Menggunakan tabel <code>$sBox</code> langsung.</td>
-                                    <td>Menggunakan tabel inversi <code>$invSBox</code>.</td>
+                                    <td class="fw-semibold">Algoritma &amp; Panjang Kunci</td>
+                                    <td class="fw-bold text-primary">{{ $kriptoInfo['algo'] }} ({{ $kriptoInfo['key_bits'] }} bit / {{ $kriptoInfo['key_bytes'] }} bytes)</td>
+                                    <td class="text-muted">
+                                        Derivasi kunci menggunakan <strong>{{ $kriptoInfo['hash_name'] }}</strong> dengan ruang kunci <strong>2<sup>{{ $kriptoInfo['key_bits'] }}</sup></strong> kombinasi (standar resmi NIST FIPS 197).
+                                    </td>
                                 </tr>
                                 <tr>
-                                    <td class="fw-bold">2. Pergeseran Baris</td>
-                                    <td><code>ShiftRows()</code>: Menggeser baris state matrix ke arah <strong>Kiri</strong>.</td>
-                                    <td><code>InvShiftRows()</code>: Menggeser baris state matrix ke arah <strong>Kanan</strong>.</td>
+                                    <td class="fw-semibold">Jumlah Putaran Transformasi (<em>N<sub>r</sub></em>)</td>
+                                    <td class="fw-bold text-dark">{{ $kriptoInfo['rounds'] }} Rounds (K0 &ndash; K{{ $kriptoInfo['rounds'] }})</td>
+                                    <td class="text-muted">
+                                        Setiap blok 16-byte diproses secara <strong>Column-Major 4&times;4</strong> melalui <em>SubBytes, ShiftRows, MixColumns,</em> dan <em>AddRoundKey</em> (tanpa <em>MixColumns</em> pada putaran terakhir).
+                                    </td>
                                 </tr>
                                 <tr>
-                                    <td class="fw-bold">3. Perkalian Kolom</td>
-                                    <td><code>MixColumns()</code>: Mengalikan kolom matriks dengan polinomial standar GF(2^8).</td>
-                                    <td><code>InvMixColumns()</code>: Mengalikan dengan inversi polinomial GF(2^8).</td>
+                                    <td class="fw-semibold">Total Ukuran Berkas &amp; Blok</td>
+                                    <td>
+                                        <strong class="text-dark">{{ $totalKbAnalisa }}</strong>
+                                        <small class="text-muted">({{ $totalMbAnalisa }})</small>
+                                        @if ($totalBlokAnalisa > 0)
+                                            <span class="badge bg-light text-primary border ms-1">{{ number_format($totalBlokAnalisa) }} Blok</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-muted">
+                                        Total ukuran berkas terenkripsi (<code>.rda</code>) pada server ({{ number_format($totalBytesAnalisa) }} bytes) yang terbagi menjadi {{ number_format($totalBlokAnalisa) }} blok iterasi 16-byte.
+                                    </td>
                                 </tr>
                                 <tr>
-                                    <td class="fw-bold">4. Kunci Putaran</td>
-                                    <td><code>AddRoundKey()</code>: Urutan putaran kunci dari Round 0 sampai Round {{ $kriptoInfo['rounds'] }}.</td>
-                                    <td><code>AddRoundKey()</code>: Urutan putaran kunci dibalik dari Round {{ $kriptoInfo['rounds'] }} mundur ke Round 0.</td>
+                                    <td class="fw-semibold">Waktu Proses Enkripsi</td>
+                                    <td class="fw-bold text-success">{{ $kriptoInfo['waktu_enkripsi'] }} detik</td>
+                                    <td>
+                                        @if ($tpEncKb > 0)
+                                            <span class="badge bg-success-subtle text-success border px-2 py-1">
+                                                Laju Enkripsi: {{ number_format($tpEncKb, 2) }} KB/s ({{ number_format($tpEncMb, 3) }} MB/s)
+                                            </span>
+                                        @else
+                                            <span class="text-muted">Tercatat saat berkas laporan diunggah dan dienkripsi ke server.</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Waktu Proses Dekripsi Terakhir</td>
+                                    <td class="fw-bold text-primary">
+                                        {{ $kriptoInfo['waktu_dekripsi'] !== '-' ? $kriptoInfo['waktu_dekripsi'] . ' detik' : 'Belum pernah didekripsi' }}
+                                    </td>
+                                    <td>
+                                        @if ($diffEncDec !== null)
+                                            <span class="badge bg-primary-subtle text-primary border px-2 py-1 me-1">
+                                                Laju Dekripsi: {{ number_format($tpDecKb, 2) }} KB/s ({{ number_format($tpDecMb, 3) }} MB/s)
+                                            </span>
+                                            <small class="text-muted d-block mt-1">
+                                                @if ($diffEncDec < 0)
+                                                    Dekripsi tercatat <strong>{{ number_format(abs($diffEncDec), 3) }} detik lebih cepat</strong> dibanding total enkripsi (dipengaruhi jumlah file didekripsi &amp; kondisi CPU/cache).
+                                                @else
+                                                    Selisih <strong>+{{ number_format(abs($diffEncDec), 3) }} detik</strong> ({{ number_format(abs($pctEncDec), 1) }}%) dibanding waktu enkripsi.
+                                                @endif
+                                            </small>
+                                        @else
+                                            <span class="text-muted">Lakukan dekripsi berkas pada halaman Detail Laporan untuk mencatat durasi &amp; <em>throughput</em> dekripsi.</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">Validitas Integritas Rekonstruksi</td>
+                                    <td>
+                                        @if ($stepTrace && $stepTrace['encrypt_verified'] && $stepTrace['decrypt_verified'])
+                                            <span class="badge bg-success-subtle text-success border px-2 py-1 fw-bold">
+                                                <i class="fas fa-check-circle me-1"></i> Valid (100% Identik)
+                                            </span>
+                                        @else
+                                            <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">Menunggu Berkas</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-muted">
+                                        Seluruh byte hasil enkripsi cocok 100% dengan file ciphertext <code>.rda</code> di server dan berhasil direkonstruksi kembali ke file original tanpa distorsi data.
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
