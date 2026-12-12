@@ -839,12 +839,75 @@ class LaporanController extends Controller
         $keyHex = strtoupper(bin2hex($aesKeyBytes));
         $sBoxHelper = new \App\Helpers\AES(substr(md5($keyRaw), 0, 16));
 
-        // Simulasi & Tracing Matematis Blok 1 Riil dari File Terpilih
+        // Simulasi & Tracing Matematis Blok 1 Riil dari File Terpilih (bisa pilih ?file=identitas atau ?file=bukti)
+        $selectedFileType = request()->query('file', 'identitas');
         $targetTracePath = null;
-        if (!empty($fileIdentitasInfo)) {
+        $selectedFileLabel = 'Dokumen Identitas (KTP/KTM)';
+        if ($selectedFileType === 'bukti' && !empty($fileBuktiInfo)) {
+            $targetTracePath = public_path($fileBuktiInfo['relative_path']);
+            $selectedFileLabel = 'Dokumen Bukti Kejadian';
+        } elseif (!empty($fileIdentitasInfo)) {
             $targetTracePath = public_path($fileIdentitasInfo['relative_path']);
+            $selectedFileType = 'identitas';
+            $selectedFileLabel = 'Dokumen Identitas (KTP/KTM)';
         } elseif (!empty($fileBuktiInfo)) {
             $targetTracePath = public_path($fileBuktiInfo['relative_path']);
+            $selectedFileType = 'bukti';
+            $selectedFileLabel = 'Dokumen Bukti Kejadian';
+        }
+
+        $formatStateMatrix = function (array $state) {
+            $mat = [];
+            for ($r = 0; $r < 4; $r++) {
+                $row = [];
+                for ($c = 0; $c < 4; $c++) {
+                    $row[] = strtoupper(sprintf('%02x', $state[$r][$c] & 0xFF));
+                }
+                $mat[] = $row;
+            }
+            return $mat;
+        };
+
+        $stateToLinearHex = function (array $state) {
+            $bytes = [];
+            for ($c = 0; $c < 4; $c++) {
+                for ($r = 0; $r < 4; $r++) {
+                    $bytes[] = strtoupper(sprintf('%02x', $state[$r][$c] & 0xFF));
+                }
+            }
+            return implode(' ', $bytes);
+        };
+
+        $bytesToStateColMajor = function (string $bytes16) {
+            $st = [];
+            $idx = 0;
+            for ($c = 0; $c < 4; $c++) {
+                for ($r = 0; $r < 4; $r++) {
+                    $st[$r][$c] = isset($bytes16[$idx]) ? ord($bytes16[$idx]) : 0;
+                    $idx++;
+                }
+            }
+            return $st;
+        };
+
+        $getRoundKey = function ($engine, int $round) use ($formatStateMatrix, $stateToLinearHex) {
+            $rk = [];
+            for ($r = 0; $r < 4; $r++) {
+                for ($c = 0; $c < 4; $c++) {
+                    $rk[$r][$c] = $engine->w[$r][$round * 4 + $c] & 0xFF;
+                }
+            }
+            return [
+                'round' => $round,
+                'matrix' => $formatStateMatrix($rk),
+                'hex' => $stateToLinearHex($rk),
+            ];
+        };
+
+        $nr = $isAes256 ? 14 : 10;
+        $roundKeys = [];
+        for ($r = 0; $r <= $nr; $r++) {
+            $roundKeys[$r] = $getRoundKey($aesEngine, $r);
         }
 
         $stepTrace = null;
@@ -854,44 +917,137 @@ class LaporanController extends Controller
             fclose($fp);
 
             if (strlen($block1CipherRaw) == 16) {
-                // State Matrix Awal Ciphertext (4x4)
-                $cipherHexArray = [];
-                for ($i = 0; $i < 16; $i++) {
-                    $cipherHexArray[] = strtoupper(sprintf('%02x', ord($block1CipherRaw[$i])));
-                }
-
-                // Dekripsi 1 blok penuh sesuai algoritma laporan (AES-128 / AES-256)
+                // Dekripsi 1 blok penuh untuk mendapatkan 16-byte plaintext asli Blok 1
                 $plainBlock1 = $aesEngine->decrypt($block1CipherRaw);
-                $plainHexArray = [];
-                for ($i = 0; $i < 16; $i++) {
-                    $plainHexArray[] = strtoupper(sprintf('%02x', ord($plainBlock1[$i])));
+
+                $plainInitState = $bytesToStateColMajor($plainBlock1);
+                $cipherInitState = $bytesToStateColMajor($block1CipherRaw);
+
+                // === A. TRACING ENKRIPSI STEP-BY-STEP (Plaintext -> Ciphertext) ===
+                $encRounds = [];
+                $st = $plainInitState;
+                $aesEngine->pos_w = 0;
+                $st = $aesEngine->AddRoundKey($st);
+                $encRounds[] = [
+                    'round' => 0,
+                    'type' => 'initial',
+                    'title' => 'Round 0 (Initial AddRoundKey)',
+                    'round_key' => $roundKeys[0],
+                    'after_add_round_key' => $formatStateMatrix($st),
+                    'output_hex' => $stateToLinearHex($st),
+                ];
+
+                for ($r = 1; $r < $nr; $r++) {
+                    $afterSub = $aesEngine->SubByte($st);
+                    $afterShift = $aesEngine->ShiftRow($afterSub);
+                    $afterMix = $aesEngine->MixColumns($afterShift);
+                    $aesEngine->pos_w = $r * 4;
+                    $st = $aesEngine->AddRoundKey($afterMix);
+
+                    $encRounds[] = [
+                        'round' => $r,
+                        'type' => 'main',
+                        'title' => "Round {$r} (SubBytes → ShiftRows → MixColumns → AddRoundKey)",
+                        'subbytes' => $formatStateMatrix($afterSub),
+                        'shiftrows' => $formatStateMatrix($afterShift),
+                        'mixcolumns' => $formatStateMatrix($afterMix),
+                        'round_key' => $roundKeys[$r],
+                        'after_add_round_key' => $formatStateMatrix($st),
+                        'output_hex' => $stateToLinearHex($st),
+                    ];
                 }
 
-                // Subkunci Round 0 (16 byte pertama kunci awal)
-                $keyMatrixHex = [];
-                for ($i = 0; $i < 16; $i++) {
-                    $keyMatrixHex[] = strtoupper(sprintf('%02x', ord($round0Key16[$i])));
+                // Final Round Enkripsi (tanpa MixColumns)
+                $afterSub = $aesEngine->SubByte($st);
+                $afterShift = $aesEngine->ShiftRow($afterSub);
+                $aesEngine->pos_w = $nr * 4;
+                $st = $aesEngine->AddRoundKey($afterShift);
+                $encFinalHex = $stateToLinearHex($st);
+
+                $encRounds[] = [
+                    'round' => $nr,
+                    'type' => 'final',
+                    'title' => "Round {$nr} / Final Round (SubBytes → ShiftRows → AddRoundKey, tanpa MixColumns)",
+                    'subbytes' => $formatStateMatrix($afterSub),
+                    'shiftrows' => $formatStateMatrix($afterShift),
+                    'round_key' => $roundKeys[$nr],
+                    'after_add_round_key' => $formatStateMatrix($st),
+                    'output_hex' => $encFinalHex,
+                ];
+
+                // === B. TRACING DEKRIPSI STEP-BY-STEP (Ciphertext -> Plaintext) ===
+                $decRounds = [];
+                $dst = $cipherInitState;
+                $aesEngine->pos_w = $nr * 4;
+                $dst = $aesEngine->AddRoundKey($dst);
+                $decRounds[] = [
+                    'round' => 0,
+                    'type' => 'initial',
+                    'title' => "Round 0 Inverse (Initial AddRoundKey dengan Round Key {$nr})",
+                    'round_key_index' => $nr,
+                    'round_key' => $roundKeys[$nr],
+                    'after_add_round_key' => $formatStateMatrix($dst),
+                    'output_hex' => $stateToLinearHex($dst),
+                ];
+
+                for ($r = 1; $r < $nr; $r++) {
+                    $rkIdx = $nr - $r;
+                    $afterInvShift = $aesEngine->InvShiftRow($dst);
+                    $afterInvSub = $aesEngine->InvSubByte($afterInvShift);
+                    $aesEngine->pos_w = $rkIdx * 4;
+                    $afterAddKey = $aesEngine->AddRoundKey($afterInvSub);
+                    $dst = $aesEngine->InvMixColumns($afterAddKey);
+
+                    $decRounds[] = [
+                        'round' => $r,
+                        'type' => 'main',
+                        'title' => "Putaran Balik {$r} (InvShiftRows → InvSubBytes → AddRoundKey K{$rkIdx} → InvMixColumns)",
+                        'round_key_index' => $rkIdx,
+                        'inv_shiftrows' => $formatStateMatrix($afterInvShift),
+                        'inv_subbytes' => $formatStateMatrix($afterInvSub),
+                        'round_key' => $roundKeys[$rkIdx],
+                        'after_add_round_key' => $formatStateMatrix($afterAddKey),
+                        'inv_mixcolumns' => $formatStateMatrix($dst),
+                        'output_hex' => $stateToLinearHex($dst),
+                    ];
                 }
 
-                // Simulasi SubBytes putaran pertama pada plaintext (S-Box Rijndael standar)
-                $subBytesSimulation = [];
-                for ($i = 0; $i < 16; $i++) {
-                    $b = ord($plainBlock1[$i]);
-                    $row = ($b >> 4) & 0x0F;
-                    $col = $b & 0x0F;
-                    $subBytesSimulation[] = strtoupper(sprintf('%02x', $sBoxHelper->sBox[$row][$col]));
-                }
+                // Final Round Dekripsi (tanpa InvMixColumns)
+                $afterInvShift = $aesEngine->InvShiftRow($dst);
+                $afterInvSub = $aesEngine->InvSubByte($afterInvShift);
+                $aesEngine->pos_w = 0;
+                $dst = $aesEngine->AddRoundKey($afterInvSub);
+                $decFinalHex = $stateToLinearHex($dst);
+
+                $decRounds[] = [
+                    'round' => $nr,
+                    'type' => 'final',
+                    'title' => "Putaran Balik {$nr} / Final (InvShiftRows → InvSubBytes → AddRoundKey K0)",
+                    'round_key_index' => 0,
+                    'inv_shiftrows' => $formatStateMatrix($afterInvShift),
+                    'inv_subbytes' => $formatStateMatrix($afterInvSub),
+                    'round_key' => $roundKeys[0],
+                    'after_add_round_key' => $formatStateMatrix($dst),
+                    'output_hex' => $decFinalHex,
+                ];
 
                 $stepTrace = [
-                    'source_filename' => basename($targetTracePath),
+                    'source_filename' => preg_replace('/^\d+-/', '', basename($targetTracePath)),
+                    'source_rda_name' => pathinfo(preg_replace('/^\d+-/', '', basename($targetTracePath)), PATHINFO_FILENAME) . '.rda',
+                    'selected_file_type' => $selectedFileType,
+                    'selected_file_label' => $selectedFileLabel,
                     'block_index' => 1,
-                    'cipher_raw_hex' => implode(' ', $cipherHexArray),
-                    'cipher_matrix' => array_chunk($cipherHexArray, 4),
-                    'key_matrix' => array_chunk($keyMatrixHex, 4),
-                    'subbytes_matrix' => array_chunk($subBytesSimulation, 4),
-                    'plain_raw_hex' => implode(' ', $plainHexArray),
-                    'plain_matrix' => array_chunk($plainHexArray, 4),
-                    'plain_text_ascii' => preg_replace('/[^\x20-\x7E]/', '.', $plainBlock1)
+                    'cipher_raw_hex' => $stateToLinearHex($cipherInitState),
+                    'cipher_matrix' => $formatStateMatrix($cipherInitState),
+                    'plain_raw_hex' => $stateToLinearHex($plainInitState),
+                    'plain_matrix' => $formatStateMatrix($plainInitState),
+                    'plain_text_ascii' => preg_replace('/[^\x20-\x7E]/', '.', $plainBlock1),
+                    'key_matrix' => $roundKeys[0]['matrix'],
+                    'round_keys' => $roundKeys,
+                    'encrypt_rounds' => $encRounds,
+                    'decrypt_rounds' => $decRounds,
+                    'encrypt_verified' => ($encFinalHex === $stateToLinearHex($cipherInitState)),
+                    'decrypt_verified' => ($decFinalHex === $stateToLinearHex($plainInitState)),
                 ];
             }
         }
@@ -1049,15 +1205,18 @@ class LaporanController extends Controller
             $originalContent = file_get_contents($sourcePath);
             $isMatch128 = (rtrim($plain128, "\0") === rtrim($originalContent, "\0"));
 
-            // Cuplikan real data blok ke-1 untuk visualisasi State Matrix 4x4
-            $sampleCipher128Blocks = [];
-            for ($i = 0; $i < min(16, strlen($cipher128)); $i++) {
-                $sampleCipher128Blocks[] = strtoupper(sprintf('%02x', ord($cipher128[$i])));
-            }
-            $samplePlain128Blocks = [];
-            for ($i = 0; $i < min(16, strlen($plain128)); $i++) {
-                $samplePlain128Blocks[] = strtoupper(sprintf('%02x', ord($plain128[$i])));
-            }
+            $trace128 = $this->buildAesBlockTrace(
+                $aes128Engine,
+                substr($originalContent, 0, 16),
+                substr($cipher128, 0, 16),
+                10,
+                'AES-128',
+                'MD5',
+                md5($password),
+                $password
+            );
+            $encBytes128 = strlen($cipher128);
+            $origBytes128 = strlen(rtrim($plain128, "\0"));
 
             $results['aes128'] = [
                 'nama_algoritma' => 'AES-128 bit',
@@ -1068,13 +1227,16 @@ class LaporanController extends Controller
                 'total_waktu' => number_format($encTime128 + $decTime128, 4),
                 'throughput_enc' => ($encTime128 > 0) ? number_format(($fileSize / 1048576) / $encTime128, 2) : '0',
                 'throughput_dec' => ($decTime128 > 0) ? number_format(($fileSize / 1048576) / $decTime128, 2) : '0',
+                'ukuran_rda' => $encBytes128 >= 1048576 ? number_format($encBytes128 / 1048576, 2) . ' MB (' . number_format($encBytes128) . ' bytes)' : number_format($encBytes128 / 1024, 2) . ' KB (' . number_format($encBytes128) . ' bytes)',
+                'ukuran_original' => $origBytes128 >= 1048576 ? number_format($origBytes128 / 1048576, 2) . ' MB (' . number_format($origBytes128) . ' bytes)' : number_format($origBytes128 / 1024, 2) . ' KB (' . number_format($origBytes128) . ' bytes)',
                 'integritas' => $isMatch128 ? 'Valid (100% Identik)' : 'Korup / Tidak Sesuai',
                 'status_valid' => $isMatch128,
                 'sample_cipher_hex' => strtoupper(bin2hex(substr($cipher128, 0, 32))),
                 'sample_plain_hex' => strtoupper(bin2hex(substr($plain128, 0, 32))),
-                'cipher_matrix' => array_chunk($sampleCipher128Blocks, 4),
-                'plain_matrix' => array_chunk($samplePlain128Blocks, 4),
-                'key_hex' => strtoupper(bin2hex($key128))
+                'cipher_matrix' => $trace128['cipher_matrix'],
+                'plain_matrix' => $trace128['plain_matrix'],
+                'key_hex' => strtoupper(bin2hex($key128)),
+                'trace' => $trace128,
             ];
         }
 
@@ -1115,15 +1277,18 @@ class LaporanController extends Controller
             $originalContent = file_get_contents($sourcePath);
             $isMatch256 = (rtrim($plain256, "\0") === rtrim($originalContent, "\0"));
 
-            // Cuplikan real data blok ke-1 untuk visualisasi State Matrix 4x4
-            $sampleCipher256Blocks = [];
-            for ($i = 0; $i < min(16, strlen($cipher256)); $i++) {
-                $sampleCipher256Blocks[] = strtoupper(sprintf('%02x', ord($cipher256[$i])));
-            }
-            $samplePlain256Blocks = [];
-            for ($i = 0; $i < min(16, strlen($plain256)); $i++) {
-                $samplePlain256Blocks[] = strtoupper(sprintf('%02x', ord($plain256[$i])));
-            }
+            $trace256 = $this->buildAesBlockTrace(
+                $aes256Engine,
+                substr($originalContent, 0, 16),
+                substr($cipher256, 0, 16),
+                14,
+                'AES-256',
+                'SHA-256',
+                hash('sha256', $password),
+                $password
+            );
+            $encBytes256 = strlen($cipher256);
+            $origBytes256 = strlen(rtrim($plain256, "\0"));
 
             $results['aes256'] = [
                 'nama_algoritma' => 'AES-256 bit',
@@ -1134,13 +1299,16 @@ class LaporanController extends Controller
                 'total_waktu' => number_format($encTime256 + $decTime256, 4),
                 'throughput_enc' => ($encTime256 > 0) ? number_format(($fileSize / 1048576) / $encTime256, 2) : '0',
                 'throughput_dec' => ($decTime256 > 0) ? number_format(($fileSize / 1048576) / $decTime256, 2) : '0',
+                'ukuran_rda' => $encBytes256 >= 1048576 ? number_format($encBytes256 / 1048576, 2) . ' MB (' . number_format($encBytes256) . ' bytes)' : number_format($encBytes256 / 1024, 2) . ' KB (' . number_format($encBytes256) . ' bytes)',
+                'ukuran_original' => $origBytes256 >= 1048576 ? number_format($origBytes256 / 1048576, 2) . ' MB (' . number_format($origBytes256) . ' bytes)' : number_format($origBytes256 / 1024, 2) . ' KB (' . number_format($origBytes256) . ' bytes)',
                 'integritas' => $isMatch256 ? 'Valid (100% Identik)' : 'Korup / Tidak Sesuai',
                 'status_valid' => $isMatch256,
                 'sample_cipher_hex' => strtoupper(bin2hex(substr($cipher256, 0, 32))),
                 'sample_plain_hex' => strtoupper(bin2hex(substr($plain256, 0, 32))),
-                'cipher_matrix' => array_chunk($sampleCipher256Blocks, 4),
-                'plain_matrix' => array_chunk($samplePlain256Blocks, 4),
-                'key_hex' => strtoupper(bin2hex($key256))
+                'cipher_matrix' => $trace256['cipher_matrix'],
+                'plain_matrix' => $trace256['plain_matrix'],
+                'key_hex' => strtoupper(bin2hex($key256)),
+                'trace' => $trace256,
             ];
         }
 
@@ -1238,6 +1406,189 @@ class LaporanController extends Controller
     }
 
     /**
+     * Helper: Bangun Tracing Step-by-Step Lengkap (Enkripsi, Dekripsi, & Key Schedule) untuk Blok 1 (16 Bytes)
+     */
+    private function buildAesBlockTrace($aesEngine, string $plainBlock1, string $cipherBlock1, int $nr, string $algoLabel, string $hashName, string $digestHash, string $password): array
+    {
+        $formatStateMatrix = function (array $state) {
+            $mat = [];
+            for ($r = 0; $r < 4; $r++) {
+                $row = [];
+                for ($c = 0; $c < 4; $c++) {
+                    $row[] = strtoupper(sprintf('%02x', $state[$r][$c] & 0xFF));
+                }
+                $mat[] = $row;
+            }
+            return $mat;
+        };
+
+        $stateToLinearHex = function (array $state) {
+            $bytes = [];
+            for ($c = 0; $c < 4; $c++) {
+                for ($r = 0; $r < 4; $r++) {
+                    $bytes[] = strtoupper(sprintf('%02x', $state[$r][$c] & 0xFF));
+                }
+            }
+            return implode(' ', $bytes);
+        };
+
+        $bytesToStateColMajor = function (string $bytes16) {
+            $st = [];
+            $idx = 0;
+            for ($c = 0; $c < 4; $c++) {
+                for ($r = 0; $r < 4; $r++) {
+                    $st[$r][$c] = isset($bytes16[$idx]) ? ord($bytes16[$idx]) : 0;
+                    $idx++;
+                }
+            }
+            return $st;
+        };
+
+        $roundKeys = [];
+        for ($r = 0; $r <= $nr; $r++) {
+            $rk = [];
+            for ($row = 0; $row < 4; $row++) {
+                for ($col = 0; $col < 4; $col++) {
+                    $rk[$row][$col] = $aesEngine->w[$row][$r * 4 + $col] & 0xFF;
+                }
+            }
+            $roundKeys[$r] = [
+                'round' => $r,
+                'matrix' => $formatStateMatrix($rk),
+                'hex' => $stateToLinearHex($rk),
+            ];
+        }
+
+        $plainInitState = $bytesToStateColMajor($plainBlock1);
+        $cipherInitState = $bytesToStateColMajor($cipherBlock1);
+
+        // A. Enkripsi Step-by-Step
+        $encRounds = [];
+        $st = $plainInitState;
+        $aesEngine->pos_w = 0;
+        $st = $aesEngine->AddRoundKey($st);
+        $encRounds[] = [
+            'round' => 0,
+            'type' => 'initial',
+            'title' => 'Round 0 (Initial AddRoundKey)',
+            'round_key' => $roundKeys[0],
+            'after_add_round_key' => $formatStateMatrix($st),
+            'output_hex' => $stateToLinearHex($st),
+        ];
+
+        for ($r = 1; $r < $nr; $r++) {
+            $afterSub = $aesEngine->SubByte($st);
+            $afterShift = $aesEngine->ShiftRow($afterSub);
+            $afterMix = $aesEngine->MixColumns($afterShift);
+            $aesEngine->pos_w = $r * 4;
+            $st = $aesEngine->AddRoundKey($afterMix);
+
+            $encRounds[] = [
+                'round' => $r,
+                'type' => 'main',
+                'title' => "Round {$r} (SubBytes → ShiftRows → MixColumns → AddRoundKey)",
+                'subbytes' => $formatStateMatrix($afterSub),
+                'shiftrows' => $formatStateMatrix($afterShift),
+                'mixcolumns' => $formatStateMatrix($afterMix),
+                'round_key' => $roundKeys[$r],
+                'after_add_round_key' => $formatStateMatrix($st),
+                'output_hex' => $stateToLinearHex($st),
+            ];
+        }
+
+        $afterSub = $aesEngine->SubByte($st);
+        $afterShift = $aesEngine->ShiftRow($afterSub);
+        $aesEngine->pos_w = $nr * 4;
+        $st = $aesEngine->AddRoundKey($afterShift);
+        $encFinalHex = $stateToLinearHex($st);
+
+        $encRounds[] = [
+            'round' => $nr,
+            'type' => 'final',
+            'title' => "Round {$nr} / Final Round (SubBytes → ShiftRows → AddRoundKey, tanpa MixColumns)",
+            'subbytes' => $formatStateMatrix($afterSub),
+            'shiftrows' => $formatStateMatrix($afterShift),
+            'round_key' => $roundKeys[$nr],
+            'after_add_round_key' => $formatStateMatrix($st),
+            'output_hex' => $encFinalHex,
+        ];
+
+        // B. Dekripsi Step-by-Step
+        $decRounds = [];
+        $dst = $cipherInitState;
+        $aesEngine->pos_w = $nr * 4;
+        $dst = $aesEngine->AddRoundKey($dst);
+        $decRounds[] = [
+            'round' => 0,
+            'type' => 'initial',
+            'title' => "Round 0 Inverse (Initial AddRoundKey dengan Round Key K{$nr})",
+            'round_key_index' => $nr,
+            'round_key' => $roundKeys[$nr],
+            'after_add_round_key' => $formatStateMatrix($dst),
+            'output_hex' => $stateToLinearHex($dst),
+        ];
+
+        for ($r = 1; $r < $nr; $r++) {
+            $rkIdx = $nr - $r;
+            $afterInvShift = $aesEngine->InvShiftRow($dst);
+            $afterInvSub = $aesEngine->InvSubByte($afterInvShift);
+            $aesEngine->pos_w = $rkIdx * 4;
+            $afterAddKey = $aesEngine->AddRoundKey($afterInvSub);
+            $dst = $aesEngine->InvMixColumns($afterAddKey);
+
+            $decRounds[] = [
+                'round' => $r,
+                'type' => 'main',
+                'title' => "Putaran Balik {$r} (InvShiftRows → InvSubBytes → AddRoundKey K{$rkIdx} → InvMixColumns)",
+                'round_key_index' => $rkIdx,
+                'inv_shiftrows' => $formatStateMatrix($afterInvShift),
+                'inv_subbytes' => $formatStateMatrix($afterInvSub),
+                'round_key' => $roundKeys[$rkIdx],
+                'after_add_round_key' => $formatStateMatrix($afterAddKey),
+                'inv_mixcolumns' => $formatStateMatrix($dst),
+                'output_hex' => $stateToLinearHex($dst),
+            ];
+        }
+
+        $afterInvShift = $aesEngine->InvShiftRow($dst);
+        $afterInvSub = $aesEngine->InvSubByte($afterInvShift);
+        $aesEngine->pos_w = 0;
+        $dst = $aesEngine->AddRoundKey($afterInvSub);
+        $decFinalHex = $stateToLinearHex($dst);
+
+        $decRounds[] = [
+            'round' => $nr,
+            'type' => 'final',
+            'title' => "Putaran Balik {$nr} / Final (InvShiftRows → InvSubBytes → AddRoundKey K0)",
+            'round_key_index' => 0,
+            'inv_shiftrows' => $formatStateMatrix($afterInvShift),
+            'inv_subbytes' => $formatStateMatrix($afterInvSub),
+            'round_key' => $roundKeys[0],
+            'after_add_round_key' => $formatStateMatrix($dst),
+            'output_hex' => $decFinalHex,
+        ];
+
+        return [
+            'algo' => $algoLabel,
+            'rounds' => $nr,
+            'hash_name' => $hashName,
+            'digest_hash' => $digestHash,
+            'raw_password' => $password,
+            'plain_matrix' => $formatStateMatrix($plainInitState),
+            'plain_raw_hex' => $stateToLinearHex($plainInitState),
+            'plain_text_ascii' => preg_replace('/[^\x20-\x7E]/', '.', $plainBlock1),
+            'cipher_matrix' => $formatStateMatrix($cipherInitState),
+            'cipher_raw_hex' => $stateToLinearHex($cipherInitState),
+            'key_matrix' => $roundKeys[0]['matrix'],
+            'round_keys' => $roundKeys,
+            'encrypt_rounds' => $encRounds,
+            'decrypt_rounds' => $decRounds,
+            'encrypt_verified' => ($encFinalHex === $stateToLinearHex($cipherInitState)),
+            'decrypt_verified' => ($decFinalHex === $stateToLinearHex($plainInitState)),
+        ];
+    }
+
+    /**
      * Download Berkas Hasil Enkripsi (.rda) atau Hasil Dekripsi Pengujian
      */
     public function download_pengujian_file($id, $type, $algo)
@@ -1250,7 +1601,9 @@ class LaporanController extends Controller
             return back()->with('error', 'Metadata berkas pengujian tidak ditemukan.');
         }
 
-        $fileKey = ($type === 'cipher') ? ($algo . '_file') : ('plain' . substr($algo, 3) . '_file');
+        $bits = str_contains(strtolower($algo), '128') ? '128' : '256';
+        $algoTag = 'AES' . $bits;
+        $fileKey = ($type === 'cipher') ? "cipher{$bits}_file" : "plain{$bits}_file";
         if (!isset($stateData[$fileKey]) || !file_exists($stateData[$fileKey])) {
             return back()->with('error', 'File pengujian fisik tidak ditemukan atau sudah dibersihkan.');
         }
@@ -1258,12 +1611,12 @@ class LaporanController extends Controller
         $filePath = $stateData[$fileKey];
         $originalName = $record->nama_file;
         if ($type === 'cipher') {
-            $downloadFilename = pathinfo($originalName, PATHINFO_FILENAME) . '_' . strtoupper($algo) . '.rda';
+            $downloadFilename = pathinfo($originalName, PATHINFO_FILENAME) . '_' . $algoTag . '.rda';
             return response()->download($filePath, $downloadFilename, [
                 'Content-Type' => 'application/octet-stream',
             ]);
         } else {
-            $downloadFilename = pathinfo($originalName, PATHINFO_FILENAME) . '_HASIL_DEKRIPSI_' . strtoupper($algo) . '.' . pathinfo($originalName, PATHINFO_EXTENSION);
+            $downloadFilename = pathinfo($originalName, PATHINFO_FILENAME) . '_HASIL_DEKRIPSI_' . $algoTag . '.' . pathinfo($originalName, PATHINFO_EXTENSION);
             return response()->download($filePath, $downloadFilename);
         }
     }

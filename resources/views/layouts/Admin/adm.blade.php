@@ -728,7 +728,7 @@
 
                             </li>
 
-                            <li>
+                            {{-- <li>
 
                                 <a href="{{ url('adm/laporan_gabungan') }}" class="waves-effect">
 
@@ -736,7 +736,7 @@
 
                                 </a>
 
-                            </li>
+                            </li> --}}
 
                             <li>
 

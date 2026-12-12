@@ -22,6 +22,26 @@
         border-color: #94a3b8 !important;
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
     }
+    .aes-grid-4x4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        font-size: 11.5px;
+    }
+    .aes-grid-4x4 > div {
+        padding: 4px 2px;
+        border-radius: 5px;
+        text-align: center;
+        font-weight: 700;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .step-card-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 12px;
+        height: 100%;
+    }
 </style>
 <div id="content" class="main-content">
     <div class="page-content">
@@ -103,57 +123,64 @@
                     <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" style="background: #0f172a; color: #fff;">
                         <div class="modal-header border-0 pb-0 pt-4 px-4">
                             <div class="d-flex align-items-center gap-3">
-                                <div class="spinner-grow text-primary" role="status" style="width: 2.2rem; height: 2.2rem;">
+                                <div class="spinner-border text-primary" role="status" style="width: 2.2rem; height: 2.2rem; border-width: 3px;">
                                     <span class="visually-hidden">Loading...</span>
                                 </div>
                                 <div>
                                     <h5 class="modal-title fw-bold text-white mb-0" id="procModalTitle">Pemrosesan Komputasi Kriptografi Riil</h5>
-                                    <small class="text-white-50" id="procModalSubtitle">Mengurai blok 16-byte & mengeksekusi transformasi round AES...</small>
+                                    <small class="text-white-50" id="procModalSubtitle">Mengurai blok 16-byte & mengeksekusi transformasi round AES (NIST FIPS 197)...</small>
                                 </div>
                             </div>
                         </div>
                         <div class="modal-body p-4">
                             <div class="row g-2 mb-3">
                                 <div class="col-3 text-center">
-                                    <div id="stepRead" class="p-2 rounded-3 border" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1) !important;">
-                                        <i class="fas fa-file-binary d-block mb-1 text-info fs-5"></i>
-                                        <small class="text-white fw-bold d-block" style="font-size: 11px;">1. File Stream</small>
-                                        <span id="badgeStepRead" class="badge bg-secondary" style="font-size: 9px;">Menunggu</span>
+                                    <div id="stepRead" class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-center align-items-center" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12) !important; transition: all 0.3s ease;">
+                                        <i class="fas fa-file-code d-block mb-2 text-info fs-5"></i>
+                                        <small class="text-white fw-bold d-block mb-1" style="font-size: 11.5px;">1. File Stream</small>
+                                        <span id="badgeStepRead" class="badge bg-secondary rounded-pill" style="font-size: 10px;">Menunggu</span>
                                     </div>
                                 </div>
                                 <div class="col-3 text-center">
-                                    <div id="stepKey" class="p-2 rounded-3 border" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1) !important;">
-                                        <i class="fas fa-key d-block mb-1 text-warning fs-5"></i>
-                                        <small class="text-white fw-bold d-block" style="font-size: 11px;">2. Key Exp</small>
-                                        <span id="badgeStepKey" class="badge bg-secondary" style="font-size: 9px;">Menunggu</span>
+                                    <div id="stepKey" class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-center align-items-center" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12) !important; transition: all 0.3s ease;">
+                                        <i class="fas fa-key d-block mb-2 text-warning fs-5"></i>
+                                        <small class="text-white fw-bold d-block mb-1" style="font-size: 11.5px;">2. Key Expansion</small>
+                                        <span id="badgeStepKey" class="badge bg-secondary rounded-pill" style="font-size: 10px;">Menunggu</span>
                                     </div>
                                 </div>
                                 <div class="col-3 text-center">
-                                    <div id="stepEnc" class="p-2 rounded-3 border" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1) !important;">
-                                        <i class="fas fa-lock d-block mb-1 text-primary fs-5"></i>
-                                        <small class="text-white fw-bold d-block" style="font-size: 11px;">3. Enkripsi</small>
-                                        <span id="badgeStepEnc" class="badge bg-secondary" style="font-size: 9px;">Menunggu</span>
+                                    <div id="stepEnc" class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-center align-items-center" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12) !important; transition: all 0.3s ease;">
+                                        <i class="fas fa-lock d-block mb-2 text-primary fs-5"></i>
+                                        <small class="text-white fw-bold d-block mb-1" style="font-size: 11.5px;">3. Enkripsi AES</small>
+                                        <span id="badgeStepEnc" class="badge bg-secondary rounded-pill" style="font-size: 10px;">Menunggu</span>
                                     </div>
                                 </div>
                                 <div class="col-3 text-center">
-                                    <div id="stepDec" class="p-2 rounded-3 border" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1) !important;">
-                                        <i class="fas fa-unlock-keyhole d-block mb-1 text-success fs-5"></i>
-                                        <small class="text-white fw-bold d-block" style="font-size: 11px;">4. Dekripsi & Uji</small>
-                                        <span id="badgeStepDec" class="badge bg-secondary" style="font-size: 9px;">Menunggu</span>
+                                    <div id="stepDec" class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-center align-items-center" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12) !important; transition: all 0.3s ease;">
+                                        <i class="fas fa-lock-open d-block mb-2 text-success fs-5"></i>
+                                        <small class="text-white fw-bold d-block mb-1" style="font-size: 11.5px;">4. Dekripsi &amp; Uji</small>
+                                        <span id="badgeStepDec" class="badge bg-secondary rounded-pill" style="font-size: 10px;">Menunggu</span>
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- Preview 16-Byte Riil Blok 1 Berkas -->
+                            <div class="p-2 px-3 rounded-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); font-size: 11.5px;">
+                                <span class="text-white-50"><i class="fas fa-microchip text-info me-1"></i> Blok 1 Input (16-Byte Hex):</span>
+                                <code class="text-info fw-bold font-monospace" id="procBlock1Hex">Membaca header berkas...</code>
+                            </div>
+
                             <div class="mb-3">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <span class="text-xs text-white-50 fw-semibold" id="procStatusText">Menyiapkan memori buffer berkas...</span>
                                     <span class="text-xs fw-bold text-warning font-monospace" id="procTimerText">0.00 dtk</span>
                                 </div>
-                                <div class="progress" style="height: 12px; background: rgba(255,255,255,0.1);">
-                                    <div id="procProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-indigo" role="progressbar" style="width: 15%; background: #6366f1;"></div>
+                                <div class="progress rounded-pill" style="height: 12px; background: rgba(255,255,255,0.1);">
+                                    <div id="procProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 10%; background: linear-gradient(90deg, #4f46e5, #06b6d4); transition: width 0.4s ease;"></div>
                                 </div>
                             </div>
-                            <div class="p-3 rounded-3 font-monospace" style="background: #020617; border: 1px solid rgba(255,255,255,0.15); max-height: 180px; overflow-y: auto; font-size: 11.5px; line-height: 1.5;">
-                                <div class="text-success"><span class="text-white-50">[{{ date('H:i:s') }}]</span> [INIT] Inisialisasi engine pengujian CRS Kriptografi...</div>
+                            <div class="p-3 rounded-3 font-monospace" id="liveConsoleBox" style="background: #020617; border: 1px solid rgba(255,255,255,0.15); height: 200px; overflow-y: auto; font-size: 11.5px; line-height: 1.6;">
+                                <div class="text-success"><span class="text-white-50">[INIT]</span> Inisialisasi engine pengujian AES (NIST FIPS 197)...</div>
                                 <div id="liveConsoleLog"></div>
                             </div>
                         </div>
@@ -525,6 +552,290 @@
                         </div>
                     @endif
                 </div>
+
+                <!-- Visualisasi Proses Enkripsi, Dekripsi & Key Schedule Step-by-Step (Data Riil Blok 1) -->
+                @php
+                    $traceAlgorithms = [];
+                    if (isset($results['aes128']['trace'])) $traceAlgorithms['aes128'] = $results['aes128'];
+                    if (isset($results['aes256']['trace'])) $traceAlgorithms['aes256'] = $results['aes256'];
+                @endphp
+                @if (!empty($traceAlgorithms))
+                    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
+                        <div class="card-header bg-white border-bottom p-4">
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="rounded-3 p-2.5 bg-warning bg-opacity-10 text-warning" style="background: #fffbeb;">
+                                        <i class="fas fa-microchip fs-5 text-warning"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="fw-bold mb-0 text-dark">Visualisasi Step-by-Step Enkripsi, Dekripsi & Key Schedule (Data Riil Blok 1)</h5>
+                                        <small class="text-muted">
+                                            Berkas Uji: <strong>{{ $fileMetadata['nama_file'] }}</strong> &mdash;
+                                            Standar <strong>NIST FIPS 197 (Column-Major 4&times;4)</strong>. Dekripsi sudah diproses otomatis; klik tombol unduh jika ingin menyimpan file.
+                                        </small>
+                                    </div>
+                                </div>
+
+                                @if (count($traceAlgorithms) > 1)
+                                    <ul class="nav nav-pills gap-2 p-1 rounded-pill" style="background: #f1f5f9;" id="algoSwitchTabs" role="tablist">
+                                        @foreach ($traceAlgorithms as $algoKey => $algoRes)
+                                            <li class="nav-item" role="presentation">
+                                                <button class="nav-link rounded-pill fw-bold px-3 py-1 {{ $loop->first ? 'active' : '' }}"
+                                                        id="algo-tab-{{ $algoKey }}"
+                                                        data-bs-toggle="pill"
+                                                        data-bs-target="#algo-pane-{{ $algoKey }}"
+                                                        type="button" role="tab">
+                                                    <i class="fas {{ $algoKey === 'aes128' ? 'fa-lock' : 'fa-shield-halved' }} me-1"></i>
+                                                    {{ $algoRes['nama_algoritma'] }} ({{ $algoRes['trace']['rounds'] }} Putaran)
+                                                </button>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="card-body p-4">
+                            <div class="tab-content" id="algoSwitchTabsContent">
+                                @foreach ($traceAlgorithms as $algoKey => $algoRes)
+                                    @php $tr = $algoRes['trace']; @endphp
+                                    <div class="tab-pane fade {{ $loop->first ? 'show active' : '' }}" id="algo-pane-{{ $algoKey }}" role="tabpanel">
+                                        <!-- Bar Aksi Unduh File Enkripsi (.rda) & Dekripsi (Original) -->
+                                        <div class="p-3 rounded-4 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                                            <div class="d-flex flex-wrap align-items-center gap-3 small">
+                                                <span class="badge {{ $algoKey === 'aes128' ? 'bg-primary' : 'bg-success' }} px-3 py-2 fs-6">{{ $tr['algo'] }} ({{ $tr['rounds'] }} Rounds)</span>
+                                                <span><strong>Ukuran .RDA:</strong> {{ $algoRes['ukuran_rda'] ?? '-' }}</span>
+                                                <span><strong>Ukuran Original:</strong> {{ $algoRes['ukuran_original'] ?? '-' }}</span>
+                                                <span><strong>Enkripsi:</strong> <span class="text-primary fw-bold">{{ $algoRes['waktu_enkripsi'] }} dtk</span></span>
+                                                <span><strong>Dekripsi:</strong> <span class="text-success fw-bold">{{ $algoRes['waktu_dekripsi'] }} dtk</span></span>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2">
+                                                <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 fw-semibold" onclick="downloadCipherFile('{{ $algoKey }}')">
+                                                    <i class="fas fa-file-code text-warning me-1"></i> Unduh File Enkripsi (.rda)
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold shadow-sm" onclick="downloadPlainFile('{{ $algoKey }}')">
+                                                    <i class="fas fa-download me-1"></i> Unduh File Dekripsi (Original)
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- 3 Matriks Ringkasan: Plaintext, Kunci Awal, Ciphertext -->
+                                        <div class="row g-3 mb-4">
+                                            <div class="col-lg-4">
+                                                <div class="p-3 rounded-4 h-100" style="background: #ecfdf5; border: 1px solid #86efac;">
+                                                    <small class="text-success fw-bold text-uppercase d-block mb-2" style="font-size: 11px;">
+                                                        <i class="fas fa-file-lines me-1"></i> Plaintext Asli Blok 1 (16 Bytes)
+                                                    </small>
+                                                    <div class="aes-grid-4x4 p-2 rounded-3 bg-white border mb-2">
+                                                        @foreach ($tr['plain_matrix'] as $row)
+                                                            @foreach ($row as $byteVal)
+                                                                <div class="bg-success-subtle text-success">{{ $byteVal }}</div>
+                                                            @endforeach
+                                                        @endforeach
+                                                    </div>
+                                                    <small class="text-muted d-block" style="font-size: 11px;">Hex: <code class="text-success">{{ $tr['plain_raw_hex'] }}</code></small>
+                                                    <small class="text-muted d-block mt-1" style="font-size: 11px;">ASCII: <code>{{ $tr['plain_text_ascii'] }}</code></small>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-lg-4">
+                                                <div class="p-3 rounded-4 h-100" style="background: #eef2ff; border: 1px solid #c7d2fe;">
+                                                    <small class="text-primary fw-bold text-uppercase d-block mb-2" style="font-size: 11px;">
+                                                        <i class="fas fa-key me-1"></i> Kunci Awal / Round Key 0 ({{ $tr['algo'] }})
+                                                    </small>
+                                                    <div class="aes-grid-4x4 p-2 rounded-3 bg-white border mb-2">
+                                                        @foreach ($tr['key_matrix'] as $row)
+                                                            @foreach ($row as $byteVal)
+                                                                <div class="bg-primary-subtle text-primary">{{ $byteVal }}</div>
+                                                            @endforeach
+                                                        @endforeach
+                                                    </div>
+                                                    <small class="text-muted d-block" style="font-size: 11px;">Password: <code class="text-dark fw-bold">{{ $tr['raw_password'] }}</code></small>
+                                                    <small class="text-muted d-block mt-1 text-break" style="font-size: 11px;">{{ $tr['hash_name'] }}: <code class="text-primary">{{ $tr['digest_hash'] }}</code></small>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-lg-4">
+                                                <div class="p-3 rounded-4 h-100" style="background: #fef2f2; border: 1px solid #fecaca;">
+                                                    <small class="text-danger fw-bold text-uppercase d-block mb-2" style="font-size: 11px;">
+                                                        <i class="fas fa-lock me-1"></i> Ciphertext (.RDA) Blok 1 (16 Bytes)
+                                                    </small>
+                                                    <div class="aes-grid-4x4 p-2 rounded-3 bg-white border mb-2">
+                                                        @foreach ($tr['cipher_matrix'] as $row)
+                                                            @foreach ($row as $byteVal)
+                                                                <div class="bg-danger-subtle text-danger">{{ $byteVal }}</div>
+                                                            @endforeach
+                                                        @endforeach
+                                                    </div>
+                                                    <small class="text-muted d-block" style="font-size: 11px;">Hex: <code class="text-danger">{{ $tr['cipher_raw_hex'] }}</code></small>
+                                                    <small class="text-muted d-block mt-1" style="font-size: 11px;">Pemetaan: <strong>Column-Major 4&times;4 (NIST FIPS 197)</strong></small>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- 3 Tab Inner: Enkripsi, Dekripsi, Key Schedule -->
+                                        <ul class="nav nav-pills nav-fill gap-2 p-2 rounded-4 mb-4" style="background: #f1f5f9;" role="tablist">
+                                            <li class="nav-item" role="presentation">
+                                                <button class="nav-link active fw-bold rounded-3" data-bs-toggle="pill" data-bs-target="#enc-tab-{{ $algoKey }}" type="button" role="tab">
+                                                    <i class="fas fa-lock me-1"></i> Step-by-Step Enkripsi (Round 0 &ndash; {{ $tr['rounds'] }})
+                                                </button>
+                                            </li>
+                                            <li class="nav-item" role="presentation">
+                                                <button class="nav-link fw-bold rounded-3" data-bs-toggle="pill" data-bs-target="#dec-tab-{{ $algoKey }}" type="button" role="tab">
+                                                    <i class="fas fa-lock-open me-1"></i> Step-by-Step Dekripsi (Step 0 &ndash; {{ $tr['rounds'] }})
+                                                </button>
+                                            </li>
+                                            <li class="nav-item" role="presentation">
+                                                <button class="nav-link fw-bold rounded-3" data-bs-toggle="pill" data-bs-target="#key-tab-{{ $algoKey }}" type="button" role="tab">
+                                                    <i class="fas fa-key me-1"></i> Key Schedule Lengkap (K0 &ndash; K{{ $tr['rounds'] }})
+                                                </button>
+                                            </li>
+                                        </ul>
+
+                                        <div class="tab-content">
+                                            <!-- Inner Tab 1: Enkripsi -->
+                                            <div class="tab-pane fade show active" id="enc-tab-{{ $algoKey }}" role="tabpanel">
+                                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                                    <small class="text-muted">Transformasi <strong>Plaintext &rarr; Ciphertext</strong> ({{ $tr['algo'] }}, {{ $tr['rounds'] }} putaran).</small>
+                                                    <div class="d-flex gap-2">
+                                                        <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-3" onclick="toggleAccordionAll('accEnc_{{ $algoKey }}', true)">
+                                                            <i class="fas fa-angles-down me-1"></i> Buka Semua Putaran
+                                                        </button>
+                                                        <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill px-3" onclick="toggleAccordionAll('accEnc_{{ $algoKey }}', false)">
+                                                            <i class="fas fa-angles-up me-1"></i> Tutup Semua
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div class="accordion" id="accEnc_{{ $algoKey }}">
+                                                    @foreach ($tr['encrypt_rounds'] as $rd)
+                                                        @php $isOpen = in_array($rd['round'], [0, 1, $tr['rounds']]); @endphp
+                                                        <div class="accordion-item border rounded-3 mb-2 overflow-hidden">
+                                                            <h2 class="accordion-header">
+                                                                <button class="accordion-button {{ $isOpen ? '' : 'collapsed' }} py-3 fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#encCol_{{ $algoKey }}_{{ $rd['round'] }}">
+                                                                    <span class="badge {{ $rd['type'] === 'final' ? 'bg-danger' : ($rd['type'] === 'initial' ? 'bg-dark' : 'bg-primary') }} me-2">Round {{ $rd['round'] }}</span>
+                                                                    <span class="text-dark me-auto">{{ $rd['title'] }}</span>
+                                                                    <small class="font-monospace text-muted d-none d-md-inline me-3">{{ $rd['output_hex'] }}</small>
+                                                                </button>
+                                                            </h2>
+                                                            <div id="encCol_{{ $algoKey }}_{{ $rd['round'] }}" class="accordion-collapse collapse {{ $isOpen ? 'show' : '' }}">
+                                                                <div class="accordion-body bg-white p-3">
+                                                                    @if ($rd['type'] === 'initial')
+                                                                        <div class="row g-3">
+                                                                            <div class="col-md-4"><div class="step-card-box"><small class="fw-bold text-success d-block mb-2">Input: Plaintext State</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($tr['plain_matrix'] as $r) @foreach ($r as $v) <div class="bg-success-subtle text-success">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-4"><div class="step-card-box"><small class="fw-bold text-primary d-block mb-2">&oplus; Round Key 0 (K0)</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['round_key']['matrix'] as $r) @foreach ($r as $v) <div class="bg-primary-subtle text-primary">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-4"><div class="step-card-box" style="background: #eef2ff; border-color: #c7d2fe;"><small class="fw-bold text-dark d-block mb-2">= Hasil Round 0</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['after_add_round_key'] as $r) @foreach ($r as $v) <div class="bg-dark text-white">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                        </div>
+                                                                    @elseif ($rd['type'] === 'main')
+                                                                        <div class="row g-3">
+                                                                            <div class="col-lg col-md-6"><div class="step-card-box"><small class="fw-bold text-success d-block mb-2">1. SubBytes</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['subbytes'] as $r) @foreach ($r as $v) <div class="bg-success-subtle text-success">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-lg col-md-6"><div class="step-card-box"><small class="fw-bold text-info d-block mb-2">2. ShiftRows</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['shiftrows'] as $r) @foreach ($r as $v) <div class="bg-info-subtle text-info-emphasis">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-lg col-md-6"><div class="step-card-box"><small class="fw-bold text-warning-emphasis d-block mb-2">3. MixColumns</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['mixcolumns'] as $r) @foreach ($r as $v) <div class="bg-warning-subtle text-warning-emphasis">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-lg col-md-6"><div class="step-card-box"><small class="fw-bold text-primary d-block mb-2">&oplus; Key K{{ $rd['round'] }}</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['round_key']['matrix'] as $r) @foreach ($r as $v) <div class="bg-primary-subtle text-primary">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-lg col-md-12"><div class="step-card-box" style="background: #eef2ff; border-color: #c7d2fe;"><small class="fw-bold text-dark d-block mb-2">4. Output Round {{ $rd['round'] }}</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['after_add_round_key'] as $r) @foreach ($r as $v) <div class="bg-dark text-white">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                        </div>
+                                                                    @else
+                                                                        <div class="row g-3">
+                                                                            <div class="col-md-3"><div class="step-card-box"><small class="fw-bold text-success d-block mb-2">1. SubBytes</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['subbytes'] as $r) @foreach ($r as $v) <div class="bg-success-subtle text-success">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-3"><div class="step-card-box"><small class="fw-bold text-info d-block mb-2">2. ShiftRows</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['shiftrows'] as $r) @foreach ($r as $v) <div class="bg-info-subtle text-info-emphasis">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-3"><div class="step-card-box"><small class="fw-bold text-primary d-block mb-2">&oplus; Key K{{ $rd['round'] }}</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['round_key']['matrix'] as $r) @foreach ($r as $v) <div class="bg-primary-subtle text-primary">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-3"><div class="step-card-box" style="background: #fef2f2; border-color: #fca5a5;"><small class="fw-bold text-danger d-block mb-2">3. Ciphertext (.RDA)</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['after_add_round_key'] as $r) @foreach ($r as $v) <div class="bg-danger text-white">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                        </div>
+                                                                        @if ($tr['encrypt_verified'])
+                                                                            <div class="alert alert-success py-2 px-3 mt-3 mb-0 small"><i class="fas fa-check-circle me-1"></i><strong>Terverifikasi 100% Cocok!</strong> Output Ciphertext: <code>{{ $rd['output_hex'] }}</code></div>
+                                                                        @endif
+                                                                    @endif
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+
+                                            <!-- Inner Tab 2: Dekripsi -->
+                                            <div class="tab-pane fade" id="dec-tab-{{ $algoKey }}" role="tabpanel">
+                                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                                    <small class="text-muted">Pembalikan <strong>Ciphertext (.RDA) &rarr; Plaintext Original</strong> dari K{{ $tr['rounds'] }} mundur ke K0.</small>
+                                                    <div class="d-flex gap-2">
+                                                        <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-3" onclick="toggleAccordionAll('accDec_{{ $algoKey }}', true)">
+                                                            <i class="fas fa-angles-down me-1"></i> Buka Semua Putaran
+                                                        </button>
+                                                        <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill px-3" onclick="toggleAccordionAll('accDec_{{ $algoKey }}', false)">
+                                                            <i class="fas fa-angles-up me-1"></i> Tutup Semua
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div class="accordion" id="accDec_{{ $algoKey }}">
+                                                    @foreach ($tr['decrypt_rounds'] as $rd)
+                                                        @php $isOpen = in_array($rd['round'], [0, 1, $tr['rounds']]); @endphp
+                                                        <div class="accordion-item border rounded-3 mb-2 overflow-hidden">
+                                                            <h2 class="accordion-header">
+                                                                <button class="accordion-button {{ $isOpen ? '' : 'collapsed' }} py-3 fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#decCol_{{ $algoKey }}_{{ $rd['round'] }}">
+                                                                    <span class="badge {{ $rd['type'] === 'final' ? 'bg-success' : ($rd['type'] === 'initial' ? 'bg-dark' : 'bg-info text-dark') }} me-2">Step {{ $rd['round'] }}</span>
+                                                                    <span class="text-dark me-auto">{{ $rd['title'] }}</span>
+                                                                    <small class="font-monospace text-muted d-none d-md-inline me-3">{{ $rd['output_hex'] }}</small>
+                                                                </button>
+                                                            </h2>
+                                                            <div id="decCol_{{ $algoKey }}_{{ $rd['round'] }}" class="accordion-collapse collapse {{ $isOpen ? 'show' : '' }}">
+                                                                <div class="accordion-body bg-white p-3">
+                                                                    @if ($rd['type'] === 'initial')
+                                                                        <div class="row g-3">
+                                                                            <div class="col-md-4"><div class="step-card-box"><small class="fw-bold text-danger d-block mb-2">Input: Ciphertext (.RDA)</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($tr['cipher_matrix'] as $r) @foreach ($r as $v) <div class="bg-danger-subtle text-danger">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-4"><div class="step-card-box"><small class="fw-bold text-primary d-block mb-2">&oplus; Key K{{ $rd['round_key_index'] }}</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['round_key']['matrix'] as $r) @foreach ($r as $v) <div class="bg-primary-subtle text-primary">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-4"><div class="step-card-box" style="background: #eef2ff; border-color: #c7d2fe;"><small class="fw-bold text-dark d-block mb-2">= Hasil Initial</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['after_add_round_key'] as $r) @foreach ($r as $v) <div class="bg-dark text-white">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                        </div>
+                                                                    @elseif ($rd['type'] === 'main')
+                                                                        <div class="row g-3">
+                                                                            <div class="col-lg col-md-6"><div class="step-card-box"><small class="fw-bold text-info d-block mb-2">1. InvShiftRows</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['inv_shiftrows'] as $r) @foreach ($r as $v) <div class="bg-info-subtle text-info-emphasis">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-lg col-md-6"><div class="step-card-box"><small class="fw-bold text-success d-block mb-2">2. InvSubBytes</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['inv_subbytes'] as $r) @foreach ($r as $v) <div class="bg-success-subtle text-success">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-lg col-md-6"><div class="step-card-box"><small class="fw-bold text-primary d-block mb-2">&oplus; Key K{{ $rd['round_key_index'] }}</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['round_key']['matrix'] as $r) @foreach ($r as $v) <div class="bg-primary-subtle text-primary">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-lg col-md-6"><div class="step-card-box"><small class="fw-bold text-secondary d-block mb-2">3. AddRoundKey</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['after_add_round_key'] as $r) @foreach ($r as $v) <div class="bg-secondary-subtle text-dark">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-lg col-md-12"><div class="step-card-box" style="background: #eef2ff; border-color: #c7d2fe;"><small class="fw-bold text-dark d-block mb-2">4. InvMixColumns</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['inv_mixcolumns'] as $r) @foreach ($r as $v) <div class="bg-dark text-white">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                        </div>
+                                                                    @else
+                                                                        <div class="row g-3">
+                                                                            <div class="col-md-3"><div class="step-card-box"><small class="fw-bold text-info d-block mb-2">1. InvShiftRows</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['inv_shiftrows'] as $r) @foreach ($r as $v) <div class="bg-info-subtle text-info-emphasis">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-3"><div class="step-card-box"><small class="fw-bold text-success d-block mb-2">2. InvSubBytes</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['inv_subbytes'] as $r) @foreach ($r as $v) <div class="bg-success-subtle text-success">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-3"><div class="step-card-box"><small class="fw-bold text-primary d-block mb-2">&oplus; Key K0</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['round_key']['matrix'] as $r) @foreach ($r as $v) <div class="bg-primary-subtle text-primary">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                            <div class="col-md-3"><div class="step-card-box" style="background: #ecfdf5; border-color: #86efac;"><small class="fw-bold text-success d-block mb-2">3. Plaintext Asli</small><div class="aes-grid-4x4 bg-white p-2 rounded border">@foreach ($rd['after_add_round_key'] as $r) @foreach ($r as $v) <div class="bg-success text-white">{{ $v }}</div> @endforeach @endforeach</div></div></div>
+                                                                        </div>
+                                                                        @if ($tr['decrypt_verified'])
+                                                                            <div class="alert alert-success py-2 px-3 mt-3 mb-0 small"><i class="fas fa-check-circle me-1"></i><strong>Terverifikasi 100% Pulih!</strong> Plaintext: <code>{{ $rd['output_hex'] }}</code> | ASCII: <code>{{ $tr['plain_text_ascii'] }}</code></div>
+                                                                        @endif
+                                                                    @endif
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+
+                                            <!-- Inner Tab 3: Key Schedule -->
+                                            <div class="tab-pane fade" id="key-tab-{{ $algoKey }}" role="tabpanel">
+                                                <p class="small text-muted mb-3">Seluruh <strong>{{ count($tr['round_keys']) }} Subkunci Putaran (K0 &ndash; K{{ $tr['rounds'] }})</strong> hasil Key Expansion {{ $tr['algo'] }} dari password <code>{{ $tr['raw_password'] }}</code>.</p>
+                                                <div class="row g-3">
+                                                    @foreach ($tr['round_keys'] as $rk)
+                                                        <div class="col-xl-3 col-lg-4 col-md-6">
+                                                            <div class="step-card-box">
+                                                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                                                    <span class="badge bg-primary">Round Key {{ $rk['round'] }} (K{{ $rk['round'] }})</span>
+                                                                    <small class="text-muted">16 Bytes</small>
+                                                                </div>
+                                                                <div class="aes-grid-4x4 bg-white p-2 rounded border mb-2">
+                                                                    @foreach ($rk['matrix'] as $r) @foreach ($r as $v) <div class="bg-primary-subtle text-primary">{{ $v }}</div> @endforeach @endforeach
+                                                                </div>
+                                                                <small class="font-monospace text-muted d-block text-break" style="font-size: 10.5px;">{{ $rk['hex'] }}</small>
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                @endif
                 @if (isset($results['aes128']) && isset($results['aes256']))
                     <div class="card border-0 shadow-sm rounded-4 mb-4">
                         <div class="card-body p-4">
@@ -766,6 +1077,7 @@
                         </div>
                     @endif
                 </div>
+
             </div>
 
         </div>
@@ -875,6 +1187,25 @@ document.addEventListener('DOMContentLoaded', function() {
             var mode = modeSelect.value;
             var modeName = mode === 'both' ? 'AES-128 & AES-256' : (mode === 'aes128' ? 'AES-128 (10 Putaran)' : 'AES-256 (14 Putaran)');
 
+            // Reset console log
+            liveConsole.innerHTML = '';
+
+            // Baca 16 byte pertama berkas riil menggunakan FileReader
+            var block1El = document.getElementById('procBlock1Hex');
+            if (block1El && file.slice) {
+                var reader = new FileReader();
+                reader.onload = function(ev) {
+                    var bytes = new Uint8Array(ev.target.result);
+                    var hexArr = [];
+                    for (var i = 0; i < 16; i++) {
+                        var b = i < bytes.length ? bytes[i] : 0;
+                        hexArr.push(('0' + b.toString(16).toUpperCase()).slice(-2));
+                    }
+                    block1El.textContent = hexArr.join(' ');
+                };
+                reader.readAsArrayBuffer(file.slice(0, 16));
+            }
+
             // Tampilkan Modal Bootstrap
             var modalEl = document.getElementById('modalProcessing');
             var bsModal = new bootstrap.Modal(modalEl, { backdrop: 'static', keyboard: false });
@@ -884,7 +1215,7 @@ document.addEventListener('DOMContentLoaded', function() {
             var timerInterval = setInterval(function() {
                 var elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
                 procTimerText.textContent = elapsed + " dtk";
-            }, 60);
+            }, 80);
 
             function logMessage(text, colorClass) {
                 var d = new Date();
@@ -893,73 +1224,96 @@ document.addEventListener('DOMContentLoaded', function() {
                 line.className = colorClass || 'text-light';
                 line.innerHTML = '<span class="text-white-50">[' + timeStr + ']</span> ' + text;
                 liveConsole.appendChild(line);
-                liveConsole.scrollTop = liveConsole.scrollHeight;
+                var box = document.getElementById('liveConsoleBox');
+                if (box) box.scrollTop = box.scrollHeight;
             }
 
-            // Realtime Step Animation Pipeline
+            // Estimasi durasi realistis berdasarkan ukuran file & mode (pure PHP AES)
+            var estSec = Math.max(3, (fileSize / 35000) * (mode === 'both' ? 2.4 : (mode === 'aes256' ? 1.4 : 1.0)));
+
             // Step 1: File Reading
             setTimeout(function() {
                 document.getElementById('stepRead').style.background = 'rgba(56, 189, 248, 0.2)';
-                document.getElementById('badgeStepRead').className = 'badge bg-info';
-                document.getElementById('badgeStepRead').textContent = 'Aktif';
-                procStatusText.textContent = 'Membaca byte biner berkas (' + fileSizeKb + ' KB, ' + blocks + ' blok)...';
-                procProgressBar.style.width = '25%';
+                document.getElementById('badgeStepRead').className = 'badge bg-info rounded-pill';
+                document.getElementById('badgeStepRead').textContent = 'Membaca';
+                procStatusText.textContent = 'Membaca berkas biner (' + fileSizeKb + ' KB, ' + blocks.toLocaleString() + ' blok 16-byte)...';
+                procProgressBar.style.width = '18%';
                 logMessage('Membaca berkas: <strong>' + fileName + '</strong> (' + fileSizeKb + ' KB)', 'text-info');
-                logMessage('Ditemukan total <strong>' + blocks.toLocaleString() + '</strong> blok ukuran 16-byte.', 'text-light');
-            }, 250);
+                logMessage('Memecah stream biner menjadi <strong>' + blocks.toLocaleString() + ' blok</strong> @ 16-byte (Column-Major 4x4).', 'text-light');
+            }, 200);
 
             // Step 2: Key Expansion
             setTimeout(function() {
-                document.getElementById('badgeStepRead').className = 'badge bg-success';
+                document.getElementById('badgeStepRead').className = 'badge bg-success rounded-pill';
                 document.getElementById('badgeStepRead').textContent = 'Selesai';
                 document.getElementById('stepKey').style.background = 'rgba(234, 179, 8, 0.2)';
-                document.getElementById('badgeStepKey').className = 'badge bg-warning text-dark';
+                document.getElementById('badgeStepKey').className = 'badge bg-warning text-dark rounded-pill';
                 document.getElementById('badgeStepKey').textContent = 'Proses';
-                procStatusText.textContent = 'Mengekspansi subkunci (Key Schedule) ' + modeName + '...';
-                procProgressBar.style.width = '45%';
-                logMessage('Derivasi kunci rahasia untuk mode ' + modeName + '...', 'text-warning');
+                procStatusText.textContent = 'Membangkitkan Key Schedule ' + modeName + '...';
+                procProgressBar.style.width = '32%';
+                logMessage('Derivasi kunci rahasia untuk mode <strong>' + modeName + '</strong>...', 'text-warning');
                 if (mode === 'both' || mode === 'aes128') {
-                    logMessage('[AES-128] KeyExpansion: 16-byte raw key -> 44 words (11 subkunci round)', 'text-white-50');
+                    logMessage('[AES-128] MD5 Key -> 16-byte Secret Key -> 44 words (11 Round Keys K0..K10)', 'text-white-50');
                 }
                 if (mode === 'both' || mode === 'aes256') {
-                    logMessage('[AES-256] KeyExpansion: 32-byte SHA-256 key -> 60 words (15 subkunci round)', 'text-white-50');
+                    logMessage('[AES-256] SHA-256 Key -> 32-byte Secret Key -> 60 words (15 Round Keys K0..K14)', 'text-white-50');
                 }
             }, 700);
 
             // Step 3: Encryption
             setTimeout(function() {
-                document.getElementById('badgeStepKey').className = 'badge bg-success';
+                document.getElementById('badgeStepKey').className = 'badge bg-success rounded-pill';
                 document.getElementById('badgeStepKey').textContent = 'Selesai';
                 document.getElementById('stepEnc').style.background = 'rgba(79, 70, 229, 0.25)';
-                document.getElementById('badgeStepEnc').className = 'badge bg-primary';
-                document.getElementById('badgeStepEnc').textContent = 'Transformasi';
-                procStatusText.textContent = 'Mengeksekusi SubBytes, ShiftRows, MixColumns, AddRoundKey...';
-                procProgressBar.style.width = '70%';
-                logMessage('Menjalankan iterasi transformasi biner per blok 16-byte...', 'text-primary');
-                logMessage('State Matrix: $S_{r} = AddRoundKey(MixColumns(ShiftRows(SubBytes(S_{r-1}))))', 'text-white-50');
-            }, 1200);
+                document.getElementById('badgeStepEnc').className = 'badge bg-primary rounded-pill';
+                document.getElementById('badgeStepEnc').textContent = 'Berjalan';
+                procStatusText.textContent = 'Menjalankan Enkripsi AES (SubBytes → ShiftRows → MixColumns → AddRoundKey)...';
+                procProgressBar.style.width = '55%';
+                logMessage('Mengeksekusi enkripsi <strong>' + blocks.toLocaleString() + ' blok</strong> pada server PHP Native...', 'text-primary');
+                logMessage('Formula Round: S[r] = AddRoundKey(MixColumns(ShiftRows(SubBytes(S[r-1]))))', 'text-white-50');
+            }, 1300);
 
-            // Step 4: Decryption & Verification
+            // Step 4: Decryption & Integrity Verification (dinamis mengikuti estimasi durasi)
             setTimeout(function() {
-                document.getElementById('badgeStepEnc').className = 'badge bg-success';
+                document.getElementById('badgeStepEnc').className = 'badge bg-success rounded-pill';
                 document.getElementById('badgeStepEnc').textContent = 'Selesai';
-                document.getElementById('stepDec').style.background = 'rgba(16, 185, 129, 0.25)';
-                document.getElementById('badgeStepDec').className = 'badge bg-success';
-                document.getElementById('badgeStepDec').textContent = 'Verifikasi';
-                procStatusText.textContent = 'Mengeksekusi dekripsi balik & validasi kecocokan SHA-256...';
-                procProgressBar.style.width = '90%';
-                logMessage('Uji dekripsi balik untuk validasi integritas rekonstruksi berkas...', 'text-success');
-                logMessage('Memvalidasi byte original vs hasil dekripsi: 100% Identik.', 'text-success');
-            }, 1700);
+                document.getElementById('stepDec').style.background = 'rgba(16, 185, 129, 0.22)';
+                document.getElementById('badgeStepDec').className = 'badge bg-success rounded-pill';
+                document.getElementById('badgeStepDec').textContent = 'Memproses';
+                procStatusText.textContent = 'Menjalankan Dekripsi Balik (InvShiftRows → InvSubBytes → AddRoundKey → InvMixColumns)...';
+                procProgressBar.style.width = '78%';
+                logMessage('Menjalankan dekripsi balik seluruh blok ciphertext (.rda) untuk validasi integritas...', 'text-success');
+            }, Math.min(4500, Math.max(2200, estSec * 450)));
+
+            // Progress halus mendekati 95% selama server masih memproses agar tidak tampak macet
+            var currentPct = 18;
+            setInterval(function() {
+                var elapsedSec = (performance.now() - startTime) / 1000;
+                var targetPct = Math.min(95, Math.round(18 + (elapsedSec / estSec) * 77));
+                if (targetPct > currentPct) {
+                    currentPct = targetPct;
+                    procProgressBar.style.width = currentPct + '%';
+                }
+            }, 350);
         });
     }
 });
 
-// Fungsi Download Berkas Hasil Pengujian yang baru selesai diuji
+// Fungsi Buka/Tutup Semua Accordion Putaran AES
+function toggleAccordionAll(accordionId, openAll) {
+    var container = document.getElementById(accordionId);
+    if (!container) return;
+    container.querySelectorAll('.accordion-collapse').forEach(function(el) {
+        var bsCollapse = bootstrap.Collapse.getOrCreateInstance(el, { toggle: false });
+        if (openAll) bsCollapse.show();
+        else bsCollapse.hide();
+    });
+}
+
+// Fungsi Download Berkas Hasil Pengujian yang baru selesai diuji (tidak otomatis download)
 function downloadCipherFile(algo) {
     @if (isset($savedId) && $savedId)
-        var fileKey = algo === 'aes128' ? 'cipher128' : 'cipher256';
-        var url = "{{ url('adm/download_pengujian_file') }}/{{ $savedId }}/cipher/" + fileKey;
+        var url = "{{ url('adm/download_pengujian_file') }}/{{ $savedId }}/cipher/" + algo;
         window.location.href = url;
     @else
         alert('Silakan pilih berkas dari Riwayat Pengujian di bawah untuk mengunduh.');
@@ -968,8 +1322,7 @@ function downloadCipherFile(algo) {
 
 function downloadPlainFile(algo) {
     @if (isset($savedId) && $savedId)
-        var fileKey = algo === 'aes128' ? 'cipher128' : 'cipher256';
-        var url = "{{ url('adm/download_pengujian_file') }}/{{ $savedId }}/plain/" + fileKey;
+        var url = "{{ url('adm/download_pengujian_file') }}/{{ $savedId }}/plain/" + algo;
         window.location.href = url;
     @else
         alert('Silakan pilih berkas dari Riwayat Pengujian di bawah untuk mengunduh.');
