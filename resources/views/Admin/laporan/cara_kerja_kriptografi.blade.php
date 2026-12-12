@@ -23,7 +23,7 @@
                             </a>
                         @endif
                     </div>
-                    <h2 class="fw-bold text-white mb-2">Cara Kerja Enkripsi & Dekripsi {{ $kriptoInfo['algo'] }} (Rijndael)</h2>
+                    <h2 class="fw-bold text-white mb-2">Cara Kerja Enkripsi & Dekripsi {{ $kriptoInfo['algo'] }}</h2>
                     <p class="text-white-50 mb-0" style="font-size: 14.5px; line-height: 1.7; max-width: 900px;">
                         Halaman ini menjelaskan secara transparan alur matematis dan logika transformasi data pada berkas laporan 
                         <strong class="text-white font-monospace">{{ $laporan->kode_laporan }}</strong> yang dienkripsi menggunakan <strong class="text-white">{{ $kriptoInfo['algo'] }}</strong>. Seluruh berkas diproses per blok <strong>16 bytes (128-bit)</strong> dengan kunci <strong>{{ $kriptoInfo['key_bytes'] }} bytes ({{ $kriptoInfo['key_bits'] }}-bit)</strong> melalui <strong>{{ $kriptoInfo['rounds'] }} putaran (rounds)</strong> transformasi: <em>SubBytes, ShiftRows, MixColumns</em>, dan <em>AddRoundKey</em>.
