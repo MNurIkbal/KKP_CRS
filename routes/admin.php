@@ -65,6 +65,7 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('hapus_laporan/{kode_laporan}', 'hapus_laporan');
         Route::get('ganti_laporan/{kategori}', 'ganti_laporan');
         Route::put('update_status_laporans/', 'update_status_laporans');
+        Route::post('laporan/{kode}/upload_dokumen', 'upload_dokumen')->name('adm.laporan.upload_dokumen');
     });
 
     Route::controller(LogController::class)->group(function() {

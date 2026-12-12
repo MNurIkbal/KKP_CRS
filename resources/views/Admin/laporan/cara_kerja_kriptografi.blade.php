@@ -229,7 +229,6 @@
                             </div>
                         </div>
 
-                        <!-- Dokumen Bukti Kejadian -->
                         <div class="col-lg-6">
                             <div class="p-4 rounded-4 border bg-light h-100">
                                 <div class="d-flex align-items-center justify-content-between mb-3">
@@ -240,7 +239,6 @@
                                         <span class="badge bg-secondary text-white px-2.5 py-1">Tidak Ada File</span>
                                     @endif
                                 </div>
-
                                 @if ($fileBuktiInfo)
                                     <table class="table table-sm table-borderless mb-3" style="font-size: 13px;">
                                         <tr>

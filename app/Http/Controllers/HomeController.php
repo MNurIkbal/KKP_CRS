@@ -259,8 +259,8 @@ class HomeController extends Controller
             'pelapor'   => 'required',
             'password_file' => 'required|min:4',
             'captcha'   => 'required|captcha',
-            'upload_bukti' => 'mimes:png,jpeg,pdf,zip|max:1024',
-            'upload_identitas' => 'mimes:png,jpeg,jpg,zip|max:1024',
+            'upload_bukti' => 'nullable|file|mimes:png,jpeg,jpg,pdf,zip|max:5120',
+            'upload_identitas' => 'nullable|file|mimes:png,jpeg,jpg,pdf,zip|max:5120',
         ], [
             'kategori.required' => 'Kategori wajib diisi.',
             'pelapor.required'  => 'Nama pelapor wajib diisi.',
@@ -269,10 +269,11 @@ class HomeController extends Controller
             'captcha.required'  => 'Captcha wajib diisi.',
             'captcha.captcha'   => 'Captcha yang dimasukkan tidak sesuai.',
             'upload_bukti.file' => 'Bukti harus berupa file.',
-            'upload_bukti.max' => 'Ukuran bukti maksimal 1MB.',
-            'upload_bukti.mimes' => 'Format bukti harus PNG, JPEG, PDF, atau ZIP.',
-            'upload_identitas.max' => 'Ukuran file identitas maksimal 1MB.',
-            'upload_identitas.mimes' => 'Format file identitas harus PNG, JPEG, JPG, atau ZIP.',
+            'upload_bukti.max' => 'Ukuran bukti maksimal 5MB.',
+            'upload_bukti.mimes' => 'Format bukti harus PNG, JPG, JPEG, PDF, atau ZIP.',
+            'upload_identitas.file' => 'File identitas harus berupa file.',
+            'upload_identitas.max' => 'Ukuran file identitas maksimal 5MB.',
+            'upload_identitas.mimes' => 'Format file identitas harus PNG, JPG, JPEG, PDF, atau ZIP.',
         ]);
 
         $kategori = $request->input('kategori');
@@ -799,15 +800,25 @@ class HomeController extends Controller
             'model_id' => 'required'
         ]);
 
+        $fail = function ($msg, $status = 422) use ($request) {
+            return $request->ajax()
+                ? response()->json(['error' => $msg], $status)
+                : back()->with('error', $msg);
+        };
+
         $password = $request->input('password_file');
         
         $modelType = $request->input('model_type');
         $modelId = $request->input('model_id');
-        $filePath = Crypt::decryptString($request->input('file_path'));
+        try {
+            $filePath = Crypt::decryptString($request->input('file_path'));
+        } catch (\Exception $e) {
+            return $fail('Path berkas tidak valid.');
+        }
         
         if ($modelType === 'log') {
             $log = LaporanLog::find($modelId);
-            if (!$log) return back()->with('error', 'Log tidak ditemukan.');
+            if (!$log) return $fail('Log tidak ditemukan.', 404);
 
             $dbPassword = $log->password_file;
             $deskripsi = Crypt::decryptString($log->deskripsi_laporan);
@@ -817,27 +828,27 @@ class HomeController extends Controller
             $defaultPassword = 'CRS2026' . $firstWord;
 
             if ($password !== $dbPassword && $password !== $defaultPassword) {
-                return back()->with('error', 'Maaf, Password tidak sesuai.');
+                return $fail('Maaf, Password tidak sesuai.', 403);
             }
             $targetKey = $dbPassword;
         } elseif ($modelType === 'laporan') {
             $laporan = Laporan::find($modelId);
-            if (!$laporan) return back()->with('error', 'Data laporan tidak ditemukan.');
+            if (!$laporan) return $fail('Data laporan tidak ditemukan.', 404);
 
             $dbPassword = $laporan->password_file;
             $defaultPassword = 'CRS2026';
 
             if ($password !== $dbPassword && $password !== $defaultPassword) {
-                return back()->with('error', 'Maaf, Password tidak sesuai.');
+                return $fail('Maaf, Password tidak sesuai.', 403);
             }
             $targetKey = $dbPassword;
         } else {
-            return back()->with('error', 'Tipe file tidak valid untuk dekripsi.');
+            return $fail('Tipe file tidak valid untuk dekripsi.');
         }
 
         $fullPath = public_path($filePath);
         if (!file_exists($fullPath)) {
-            return back()->with('error', 'File tidak ditemukan di server.');
+            return $fail('File tidak ditemukan di server.', 404);
         }
 
         $startTime = microtime(true);
@@ -857,7 +868,7 @@ class HomeController extends Controller
 
         // VALIDASI KETAT: Jika algoritma berkas berbeda dengan pengaturan aktif, tolak dekripsi
         if ($fileAlgo !== $activeAlgo) {
-            return back()->with('error', "Akses Ditolak: Berkas ini dienkripsi menggunakan {$fileAlgo}, sedangkan sistem saat ini sedang disetel aktif ke {$activeAlgo}. Silakan hubungi Superadmin untuk mengubah pengaturan enkripsi sistem kembali ke {$fileAlgo} terlebih dahulu.");
+            return $fail("Akses Ditolak: Berkas ini dienkripsi menggunakan {$fileAlgo}, sedangkan sistem saat ini sedang disetel aktif ke {$activeAlgo}. Silakan hubungi Superadmin untuk mengubah pengaturan enkripsi sistem kembali ke {$fileAlgo} terlebih dahulu.", 403);
         }
 
         if ($fileAlgo === 'AES-256') {
@@ -921,21 +932,43 @@ class HomeController extends Controller
         }
 
         $fileName = basename($fullPath);
+        $cleanOrigName = preg_replace('/^\d+-/', '', $fileName);
+        $rdaFileName = pathinfo($cleanOrigName, PATHINFO_FILENAME) . '.rda';
+
         // Clean padding if any (often null bytes in AES, but depends on implementation)
         $plainContent = rtrim($plainContent, "\0");
-        
-        // Return file download with metrics headers & cookie
+
+        $origBytes = strlen($plainContent);
+        $encBytes = $fileSize;
+        $origSizeFormatted = $origBytes >= 1048576
+            ? number_format($origBytes / 1048576, 2) . ' MB (' . number_format($origBytes) . ' bytes)'
+            : number_format($origBytes / 1024, 2) . ' KB (' . number_format($origBytes) . ' bytes)';
+        $encSizeFormatted = $encBytes >= 1048576
+            ? number_format($encBytes / 1048576, 2) . ' MB (' . number_format($encBytes) . ' bytes)'
+            : number_format($encBytes / 1024, 2) . ' KB (' . number_format($encBytes) . ' bytes)';
+
+        // Return file download with metrics headers & unencrypted cookies ($replace = false agar tidak saling menimpa)
         return response($plainContent)
             ->header('Cache-Control', 'no-cache private')
             ->header('Content-Description', 'File Transfer')
             ->header('Content-Type', 'application/octet-stream')
-            ->header('Content-length', strlen($plainContent))
-            ->header('Content-Disposition', 'attachment; filename=' . $fileName)
+            ->header('Content-length', $origBytes)
+            ->header('Content-Disposition', 'attachment; filename="' . $cleanOrigName . '"')
             ->header('Content-Transfer-Encoding', 'binary')
-            ->header('X-Decrypt-Time', $timeTaken)
+            ->header('X-Decrypt-Time', rawurlencode($timeTaken . ' detik'))
             ->header('X-Decrypt-Size-MB', $sizeMB)
-            ->header('Set-Cookie', 'crs_decrypt_status=success; Path=/')
-            ->header('Set-Cookie', 'crs_decrypt_time=' . $timeTaken . '; Path=/')
-            ->header('Set-Cookie', 'crs_decrypt_size=' . $sizeMB . '; Path=/');
+            ->header('X-Decrypt-Orig-Size', rawurlencode($origSizeFormatted))
+            ->header('X-Decrypt-Enc-Size', rawurlencode($encSizeFormatted))
+            ->header('X-Decrypt-Orig-Name', rawurlencode($cleanOrigName))
+            ->header('X-Decrypt-Rda-Name', rawurlencode($rdaFileName))
+            ->header('X-Decrypt-Algo', rawurlencode($fileAlgo))
+            ->header('Set-Cookie', 'crs_decrypt_status=success; Path=/', false)
+            ->header('Set-Cookie', 'crs_decrypt_time=' . rawurlencode($timeTaken . ' detik') . '; Path=/', false)
+            ->header('Set-Cookie', 'crs_decrypt_size=' . rawurlencode($sizeMB) . '; Path=/', false)
+            ->header('Set-Cookie', 'crs_decrypt_orig_size=' . rawurlencode($origSizeFormatted) . '; Path=/', false)
+            ->header('Set-Cookie', 'crs_decrypt_enc_size=' . rawurlencode($encSizeFormatted) . '; Path=/', false)
+            ->header('Set-Cookie', 'crs_decrypt_orig_name=' . rawurlencode($cleanOrigName) . '; Path=/', false)
+            ->header('Set-Cookie', 'crs_decrypt_rda_name=' . rawurlencode($rdaFileName) . '; Path=/', false)
+            ->header('Set-Cookie', 'crs_decrypt_algo=' . rawurlencode($fileAlgo) . '; Path=/', false);
     }
 }

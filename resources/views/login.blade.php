@@ -404,9 +404,9 @@
                 <a href="{{ url('/') }}" class="footer-link">
                     <i class="fas fa-chevron-left me-1"></i> Kembali ke Beranda
                 </a>
-                <a href="{{ url('lupa_password') }}" class="footer-link">
+                {{-- <a href="{{ url('lupa_password') }}" class="footer-link">
                     Lupa password?
-                </a>
+                </a> --}}
             </div>
         </form>
     </div>

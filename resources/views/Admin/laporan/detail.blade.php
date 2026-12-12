@@ -222,26 +222,39 @@
                             <!-- File Lampiran Identitas & Bukti -->
                             @php
                                 $identitasSize = '-';
+                                $identitasSizeDetail = '-';
+                                $identitasName = null;
+                                $identitasRdaName = '-';
                                 if ($laporan->upload_identitas) {
                                     try {
                                         $p = Illuminate\Support\Facades\Crypt::decryptString($laporan->upload_identitas);
+                                        $identitasName = preg_replace('/^\d+-/', '', basename($p));
+                                        $identitasRdaName = pathinfo($identitasName, PATHINFO_FILENAME) . '.rda';
                                         if (file_exists(public_path($p))) {
                                             $sz = filesize(public_path($p));
                                             $identitasSize = $sz >= 1048576 ? number_format($sz / 1048576, 2) . ' MB' : number_format($sz / 1024, 1) . ' KB';
+                                            $identitasSizeDetail = $identitasSize . ' (' . number_format($sz) . ' bytes)';
                                         }
                                     } catch (\Exception $e) {}
                                 }
                                 $buktiSize = '-';
+                                $buktiSizeDetail = '-';
+                                $buktiName = null;
+                                $buktiRdaName = '-';
                                 if ($laporan->upload_bukti) {
                                     try {
                                         $p = Illuminate\Support\Facades\Crypt::decryptString($laporan->upload_bukti);
+                                        $buktiName = preg_replace('/^\d+-/', '', basename($p));
+                                        $buktiRdaName = pathinfo($buktiName, PATHINFO_FILENAME) . '.rda';
                                         if (file_exists(public_path($p))) {
                                             $sz = filesize(public_path($p));
                                             $buktiSize = $sz >= 1048576 ? number_format($sz / 1048576, 2) . ' MB' : number_format($sz / 1024, 1) . ' KB';
+                                            $buktiSizeDetail = $buktiSize . ' (' . number_format($sz) . ' bytes)';
                                         }
                                     } catch (\Exception $e) {}
                                 }
                                 $waktuEnkripsiLaporan = $laporan->waktu_enkripsi ? $laporan->waktu_enkripsi . ' detik' : 'Instant (< 0.1s)';
+                                $waktuDekripsiLaporan = $laporan->waktu_dekripsi ? $laporan->waktu_dekripsi . ' detik' : '-';
                             @endphp
 
                             @php
@@ -249,9 +262,10 @@
                                 $sistemAlgo = $pengaturanAktif->aes_algorithm ?? 'AES-128';
                                 $laporanAlgo = $laporan->aes_algorithm ?? 'AES-128';
                                 $isAlgoMatch = ($laporanAlgo === $sistemAlgo);
+                                $hasAnyDoc = !empty($laporan->upload_identitas) || !empty($laporan->upload_bukti);
                             @endphp
 
-                            @if (!$isAlgoMatch)
+                            @if ($hasAnyDoc && !$isAlgoMatch)
                                 <div class="col-12">
                                     <div class="alert alert-warning border-warning d-flex align-items-center gap-3 mb-3 p-3 rounded-3" role="alert">
                                         <i class="fas fa-triangle-exclamation fs-3 text-warning"></i>
@@ -266,15 +280,21 @@
                                 </div>
                             @endif
 
-                            @if ($laporan->upload_identitas)
-                                <div class="col-md-6">
-                                    <div class="p-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
+                            <!-- Dokumen Identitas (KTP/KTM) -->
+                            <div class="col-md-6">
+                                @if ($laporan->upload_identitas)
+                                    <div class="p-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2 h-100" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
                                         <div>
                                             <small class="text-success fw-semibold d-block">Dokumen Identitas (KTP/KTM)</small>
-                                            <div class="d-flex align-items-center gap-2 mt-1">
+                                            @if ($identitasName)
+                                                <small class="text-muted d-block text-truncate" style="max-width: 260px;" title="{{ $identitasName }}">
+                                                    <i class="fas fa-paperclip me-1"></i>{{ $identitasName }}
+                                                </small>
+                                            @endif
+                                            <div class="d-flex align-items-center flex-wrap gap-2 mt-1">
                                                 <span class="fw-bold text-dark"><i class="fas fa-file-shield text-success me-1"></i> {{ $laporanAlgo }}</span>
-                                                <span class="badge bg-white text-secondary border px-2 py-1"><i class="fas fa-weight-hanging me-1"></i>{{ $identitasSize }}</span>
-                                                <span class="badge bg-warning-subtle text-dark border px-2 py-1"><i class="fas fa-stopwatch me-1"></i>{{ $waktuEnkripsiLaporan }}</span>
+                                                <span class="badge bg-white text-secondary border px-2 py-1" title="Ukuran File Enkripsi (.rda)"><i class="fas fa-file-code me-1 text-dark"></i>.RDA: {{ $identitasSize }}</span>
+                                                <span class="badge bg-warning-subtle text-dark border px-2 py-1" title="Waktu Proses Enkripsi"><i class="fas fa-stopwatch me-1"></i>Enkripsi: {{ $waktuEnkripsiLaporan }}</span>
                                             </div>
                                         </div>
                                         <div class="d-flex align-items-center gap-2">
@@ -286,7 +306,7 @@
                                             </a>
                                             @if ($isAlgoMatch)
                                                 <button type="button" 
-                                                    onclick="bukaModalDekripsi('{{ $laporan->upload_identitas }}', 'laporan', '{{ $laporan->id }}', 'Dokumen Identitas', '{{ $laporan->kode_laporan }}', '{{ $identitasSize }}', '{{ $waktuEnkripsiLaporan }}')"
+                                                    onclick="bukaModalDekripsi('{{ $laporan->upload_identitas }}', 'laporan', '{{ $laporan->id }}', 'Dokumen Identitas (KTP/KTM)', '{{ $laporan->kode_laporan }}', '{{ $identitasSizeDetail }}', '{{ $waktuEnkripsiLaporan }}', '{{ addslashes($identitasName ?? '-') }}', '{{ addslashes($identitasRdaName) }}', '{{ $waktuDekripsiLaporan }}')"
                                                     class="btn btn-sm btn-success shadow-sm"
                                                     title="Dekripsi Berkas Identitas dengan Kunci">
                                                     <i class="fas fa-key me-1"></i> Dekripsi
@@ -298,18 +318,36 @@
                                             @endif
                                         </div>
                                     </div>
-                                </div>
-                            @endif
+                                @else
+                                    <div class="p-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2 h-100" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
+                                        <div>
+                                            <small class="text-secondary fw-semibold d-block">Dokumen Identitas (KTP/KTM)</small>
+                                            <span class="text-muted small"><i class="fas fa-file-circle-xmark me-1 text-secondary"></i> Belum ada dokumen yang diunggah</span>
+                                        </div>
+                                        @if (Auth::user()->level == 'pelapor')
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalUploadDokumen">
+                                                <i class="fas fa-upload me-1"></i> Upload
+                                            </button>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
 
-                            @if ($laporan->upload_bukti)
-                                <div class="col-md-6">
-                                    <div class="p-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
+                            <!-- Dokumen Bukti Kejadian -->
+                            <div class="col-md-6">
+                                @if ($laporan->upload_bukti)
+                                    <div class="p-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2 h-100" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
                                         <div>
                                             <small class="text-success fw-semibold d-block">Dokumen Bukti Kejadian</small>
-                                            <div class="d-flex align-items-center gap-2 mt-1">
+                                            @if ($buktiName)
+                                                <small class="text-muted d-block text-truncate" style="max-width: 260px;" title="{{ $buktiName }}">
+                                                    <i class="fas fa-paperclip me-1"></i>{{ $buktiName }}
+                                                </small>
+                                            @endif
+                                            <div class="d-flex align-items-center flex-wrap gap-2 mt-1">
                                                 <span class="fw-bold text-dark"><i class="fas fa-file-shield text-success me-1"></i> {{ $laporanAlgo }}</span>
-                                                <span class="badge bg-white text-secondary border px-2 py-1"><i class="fas fa-weight-hanging me-1"></i>{{ $buktiSize }}</span>
-                                                <span class="badge bg-warning-subtle text-dark border px-2 py-1"><i class="fas fa-stopwatch me-1"></i>{{ $waktuEnkripsiLaporan }}</span>
+                                                <span class="badge bg-white text-secondary border px-2 py-1" title="Ukuran File Enkripsi (.rda)"><i class="fas fa-file-code me-1 text-dark"></i>.RDA: {{ $buktiSize }}</span>
+                                                <span class="badge bg-warning-subtle text-dark border px-2 py-1" title="Waktu Proses Enkripsi"><i class="fas fa-stopwatch me-1"></i>Enkripsi: {{ $waktuEnkripsiLaporan }}</span>
                                             </div>
                                         </div>
                                         <div class="d-flex align-items-center gap-2">
@@ -321,7 +359,7 @@
                                             </a>
                                             @if ($isAlgoMatch)
                                                 <button type="button" 
-                                                    onclick="bukaModalDekripsi('{{ $laporan->upload_bukti }}', 'laporan', '{{ $laporan->id }}', 'Dokumen Bukti Kejadian', '{{ $laporan->kode_laporan }}', '{{ $buktiSize }}', '{{ $waktuEnkripsiLaporan }}')"
+                                                    onclick="bukaModalDekripsi('{{ $laporan->upload_bukti }}', 'laporan', '{{ $laporan->id }}', 'Dokumen Bukti Kejadian', '{{ $laporan->kode_laporan }}', '{{ $buktiSizeDetail }}', '{{ $waktuEnkripsiLaporan }}', '{{ addslashes($buktiName ?? '-') }}', '{{ addslashes($buktiRdaName) }}', '{{ $waktuDekripsiLaporan }}')"
                                                     class="btn btn-sm btn-success shadow-sm"
                                                     title="Dekripsi Berkas Bukti dengan Kunci">
                                                     <i class="fas fa-key me-1"></i> Dekripsi
@@ -333,8 +371,20 @@
                                             @endif
                                         </div>
                                     </div>
-                                </div>
-                            @endif
+                                @else
+                                    <div class="p-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2 h-100" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
+                                        <div>
+                                            <small class="text-secondary fw-semibold d-block">Dokumen Bukti Kejadian</small>
+                                            <span class="text-muted small"><i class="fas fa-file-circle-xmark me-1 text-secondary"></i> Belum ada dokumen yang diunggah</span>
+                                        </div>
+                                        @if (Auth::user()->level == 'pelapor')
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalUploadDokumen">
+                                                <i class="fas fa-upload me-1"></i> Upload
+                                            </button>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
                         </div>
 
                         <!-- Card Link Cara Kerja Enkripsi & Dekripsi AES -->
@@ -908,19 +958,19 @@
         });
     </script>
 
-    <!-- Modal Dekripsi Dokumen Terpadu (Tanpa Buka Tab Baru) -->
+    <!-- Modal Dekripsi Dokumen Terpadu (Diperbesar dengan Detail Enkripsi .RDA & Hasil Dekripsi Original) -->
     <div class="modal fade" id="modalDekripsiBerkas" tabindex="-1" aria-labelledby="modalDekripsiLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-lg modal-dialog-centered" style="max-width: 820px;">
             <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
                 <!-- Modal Header -->
                 <div class="modal-header border-0 p-4 text-white position-relative" style="background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);">
                     <div class="d-flex align-items-center gap-3">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(255,255,255,0.2); backdrop-filter: blur(6px);">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background: rgba(255,255,255,0.2); backdrop-filter: blur(6px);">
                             <i class="fas fa-lock-open text-white fs-5"></i>
                         </div>
                         <div>
-                            <h5 class="modal-title fw-bold text-white mb-0" id="modalDekripsiLabel">Dekripsi Dokumen</h5>
-                            <small class="text-white-50" id="modalDokumenSubtitle">Standar Keamanan AES-256</small>
+                            <h5 class="modal-title fw-bold text-white mb-0" id="modalDekripsiLabel">Enkripsi & Dekripsi Dokumen</h5>
+                            <small class="text-white-50" id="modalDokumenSubtitle">Standar Keamanan {{ $laporanAlgo }}</small>
                         </div>
                     </div>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -934,28 +984,86 @@
                     <input type="hidden" name="model_id" id="modal_model_id" value="">
 
                     <div class="modal-body p-4">
-                        <!-- Card Ringkasan Info -->
-                        <!-- Card Ringkasan Info & Metrik -->
-                        <div class="p-3 rounded-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
-                            <div class="d-flex justify-content-between mb-1">
-                                <small class="text-muted fw-semibold">Kode Laporan:</small>
-                                <span class="fw-bold text-primary" id="modalKodeLaporan">-</span>
+                        <!-- Ringkasan Identitas Laporan -->
+                        <div class="p-3 rounded-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                            <div>
+                                <small class="text-muted fw-semibold d-block">Kode Laporan</small>
+                                <span class="fw-bold text-primary fs-6" id="modalKodeLaporan">-</span>
                             </div>
-                            <div class="d-flex justify-content-between mb-1">
-                                <small class="text-muted fw-semibold">Jenis Berkas:</small>
-                                <span class="fw-bold text-dark" id="modalNamaDokumen">-</span>
+                            <div>
+                                <small class="text-muted fw-semibold d-block">Jenis Berkas</small>
+                                <span class="fw-bold text-dark fs-6" id="modalNamaDokumen">-</span>
                             </div>
-                            <div class="d-flex justify-content-between mb-1">
-                                <small class="text-muted fw-semibold">Ukuran File:</small>
-                                <span class="fw-bold text-dark" id="modalUkuranBerkas">-</span>
-                            </div>
-                            <div class="d-flex justify-content-between">
-                                <small class="text-muted fw-semibold">Waktu Enkripsi:</small>
-                                <span class="fw-bold text-success" id="modalWaktuEnkripsi">-</span>
+                            <div>
+                                <small class="text-muted fw-semibold d-block">Algoritma</small>
+                                <span class="badge bg-primary px-3 py-2" id="modalAlgoritmaBadge">{{ $laporanAlgo }}</span>
                             </div>
                         </div>
 
-                        <div class="mb-3">
+                        <!-- Perbandingan Metrik Enkripsi (.rda) & Hasil Dekripsi (Original) -->
+                        <div class="row g-3 mb-4">
+                            <!-- Panel Enkripsi (.rda) -->
+                            <div class="col-md-6">
+                                <div class="p-3 rounded-3 h-100" style="background: #fffbeb; border: 1px solid #fde68a;">
+                                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-warning-subtle">
+                                        <span class="fw-bold text-dark small text-uppercase">
+                                            <i class="fas fa-lock text-warning me-1"></i> Hasil Enkripsi (.RDA)
+                                        </span>
+                                        <span class="badge bg-dark text-warning">Ciphertext</span>
+                                    </div>
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Nama File Enkripsi (.rda):</small>
+                                        <span class="fw-semibold text-dark text-break small" id="modalNamaFileRda">-</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <small class="text-muted fw-semibold">Ukuran File (.rda):</small>
+                                        <span class="fw-bold text-dark" id="modalUkuranBerkas">-</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <small class="text-muted fw-semibold">Waktu Proses Enkripsi:</small>
+                                        <span class="fw-bold text-warning-emphasis" id="modalWaktuEnkripsi">-</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Panel Dekripsi (File Original) -->
+                            <div class="col-md-6">
+                                <div class="p-3 rounded-3 h-100" id="panelHasilDekripsiLive" style="background: #f8fafc; border: 1px solid #cbd5e1; transition: all 0.3s ease;">
+                                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom">
+                                        <span class="fw-bold text-dark small text-uppercase">
+                                            <i class="fas fa-file-circle-check text-success me-1"></i> Hasil Dekripsi (Original)
+                                        </span>
+                                        <span class="badge bg-secondary" id="badgeStatusDekripsiLive">Menunggu Dekripsi</span>
+                                    </div>
+                                    <div class="mb-2">
+                                        <small class="text-muted d-block">Nama File Original:</small>
+                                        <span class="fw-semibold text-dark text-break small" id="modalNamaFileOriginal">-</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <small class="text-muted fw-semibold">Ukuran File Original:</small>
+                                        <span class="fw-bold text-dark" id="modalUkuranOriginal">-</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <small class="text-muted fw-semibold">Waktu Proses Dekripsi:</small>
+                                        <span class="fw-bold text-success" id="modalWaktuDekripsi">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Alert Sukses / Error Dekripsi Live -->
+                        <div id="alertDekripsiBerhasilLive" class="alert alert-success border-success d-none align-items-center gap-2 py-2 px-3 mb-3 rounded-3" role="alert">
+                            <i class="fas fa-check-circle fs-5 text-success"></i>
+                            <div class="small">
+                                <strong>Dekripsi Berhasil!</strong> File original berhasil didekripsi dan diunduh. Nama file original, ukuran file original, dan waktu proses dekripsi telah diperbarui.
+                            </div>
+                        </div>
+                        <div id="alertDekripsiErrorLive" class="alert alert-danger border-danger d-none align-items-center gap-2 py-2 px-3 mb-3 rounded-3" role="alert">
+                            <i class="fas fa-times-circle fs-5 text-danger"></i>
+                            <div class="small" id="alertDekripsiErrorText">Terjadi kesalahan saat dekripsi.</div>
+                        </div>
+
+                        <div class="mb-2">
                             <label class="form-label text-dark fw-bold small text-uppercase mb-2">Password Enkripsi Berkas <span class="text-danger">*</span></label>
                             <div class="position-relative">
                                 <input type="password" 
@@ -972,14 +1080,14 @@
                                     <i class="fas fa-eye" id="toggleModalEye"></i>
                                 </button>
                             </div>
-                            <small class="text-muted mt-2 d-block" style="font-size: 12px; line-height: 1.4;">
-                                <i class="fas fa-info-circle text-primary me-1"></i> Masukkan password enkripsi dokumen yang dibuat saat pelaporan untuk mengunduh dan membaca berkas asli.
+                            <small class="text-muted mt-2 d-block" style="font-size: 12.5px; line-height: 1.4;">
+                                <i class="fas fa-info-circle text-primary me-1"></i> Masukkan password enkripsi dokumen yang dibuat saat pelaporan untuk mendekripsi dan mengunduh berkas asli.
                             </small>
                         </div>
                     </div>
 
                     <div class="modal-footer border-0 p-4 pt-0">
-                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>
                         <button type="submit" id="btnSubmitDekripsiDetail" class="btn btn-primary rounded-pill px-4 shadow-sm" style="background: #4f46e5; border-color: #4f46e5;">
                             <i class="fas fa-download me-1"></i> Dekripsi & Unduh
                         </button>
@@ -989,23 +1097,43 @@
         </div>
     </div>
 
-    <!-- Modal Notifikasi Hasil Dekripsi (Durasi & Ukuran) -->
+    <!-- Modal Notifikasi Hasil Dekripsi (Cadangan / Diperbesar) -->
     <div class="modal fade" id="modalHasilDekripsiDetail" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-sm">
-            <div class="modal-content border-0 rounded-4 shadow-lg text-center p-4">
-                <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center mb-3" style="width: 60px; height: 60px; background: #ecfdf5; color: #059669;">
-                    <i class="fas fa-check-circle fa-2x"></i>
-                </div>
-                <h5 class="fw-bold text-dark mb-1">Dekripsi Berhasil!</h5>
-                <p class="text-muted small mb-3">Berkas terdekripsi berhasil diproses dan sedang diunduh.</p>
-                <div class="p-3 rounded-3 mb-3 text-start" style="background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12.5px;">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span class="text-muted">Waktu Dekripsi:</span>
-                        <strong class="text-success" id="hasilDekripsiWaktuDetail">-</strong>
+        <div class="modal-dialog modal-lg modal-dialog-centered" style="max-width: 680px;">
+            <div class="modal-content border-0 rounded-4 shadow-lg p-4">
+                <div class="text-center mb-3">
+                    <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center mb-2" style="width: 64px; height: 64px; background: #ecfdf5; color: #059669;">
+                        <i class="fas fa-check-circle fa-2x"></i>
                     </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Ukuran Berkas:</span>
-                        <strong class="text-dark" id="hasilDekripsiUkuranDetail">-</strong>
+                    <h5 class="fw-bold text-dark mb-1">Dekripsi Berhasil!</h5>
+                    <p class="text-muted small mb-0">Berkas terdekripsi berhasil diproses dan sedang diunduh.</p>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 h-100" style="background: #fffbeb; border: 1px solid #fde68a; font-size: 13px;">
+                            <div class="fw-bold text-dark mb-2"><i class="fas fa-lock text-warning me-1"></i> Enkripsi (.RDA)</div>
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="text-muted">Ukuran File .RDA:</span>
+                                <strong class="text-dark" id="hasilEnkripsiUkuranDetail">-</strong>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Waktu Enkripsi:</span>
+                                <strong class="text-dark" id="hasilEnkripsiWaktuDetail">-</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 h-100" style="background: #ecfdf5; border: 1px solid #86efac; font-size: 13px;">
+                            <div class="fw-bold text-success mb-2"><i class="fas fa-lock-open me-1"></i> Dekripsi (Original)</div>
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="text-muted">Ukuran File Original:</span>
+                                <strong class="text-dark" id="hasilDekripsiUkuranDetail">-</strong>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Waktu Dekripsi:</span>
+                                <strong class="text-success" id="hasilDekripsiWaktuDetail">-</strong>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <button type="button" class="btn btn-primary rounded-pill w-100" data-bs-dismiss="modal" style="background: #4f46e5; border-color: #4f46e5;">
@@ -1015,21 +1143,92 @@
         </div>
     </div>
 
+    @if (Auth::user()->level == 'pelapor' && (!$laporan->upload_identitas || !$laporan->upload_bukti))
+        <!-- Modal Upload Dokumen Identitas & Bukti Kejadian -->
+        <div class="modal fade" id="modalUploadDokumen" tabindex="-1" aria-labelledby="modalUploadDokumenLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+                    <div class="modal-header border-0 p-4 text-white" style="background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);">
+                        <div>
+                            <h5 class="modal-title fw-bold text-white mb-0" id="modalUploadDokumenLabel">
+                                <i class="fas fa-cloud-upload-alt me-2"></i>Upload Dokumen Laporan
+                            </h5>
+                            <small class="text-white-50">Dokumen akan dienkripsi otomatis dengan {{ $hasAnyDoc ? $laporanAlgo : $sistemAlgo }}</small>
+                        </div>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form action="{{ route('adm.laporan.upload_dokumen', ['kode' => $laporan->kode_laporan]) }}" method="POST" enctype="multipart/form-data">
+                        @csrf
+                        <div class="modal-body p-4">
+                            @if (!$laporan->upload_identitas)
+                                <div class="mb-3">
+                                    <label for="detail_upload_identitas" class="form-label fw-bold text-dark">Dokumen Identitas (KTP/KTM)</label>
+                                    <input type="file" class="form-control" id="detail_upload_identitas" name="upload_identitas" accept=".png,.jpg,.jpeg,.pdf,.zip">
+                                    <small class="text-muted">Format: PNG, JPG, JPEG, PDF, atau ZIP (Maks. 5 MB)</small>
+                                </div>
+                            @endif
+                            @if (!$laporan->upload_bukti)
+                                <div class="mb-3">
+                                    <label for="detail_upload_bukti" class="form-label fw-bold text-dark">Dokumen Bukti Kejadian</label>
+                                    <input type="file" class="form-control" id="detail_upload_bukti" name="upload_bukti" accept=".png,.jpg,.jpeg,.pdf,.zip">
+                                    <small class="text-muted">Format: PNG, JPG, JPEG, PDF, atau ZIP (Maks. 5 MB)</small>
+                                </div>
+                            @endif
+                            <div class="alert alert-info py-2 px-3 small mb-0">
+                                <i class="fas fa-shield-halved me-1"></i> Berkas yang diunggah akan dienkripsi menggunakan password enkripsi laporan ini.
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 p-4 pt-0">
+                            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                                <i class="fas fa-upload me-1"></i> Simpan & Enkripsi
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+
     @include('components.delete-modal')
 @endsection
 
 @push('js')
     <script>
-        function bukaModalDekripsi(filePath, modelType, modelId, namaDokumen, kodeLaporan, ukuranBerkas, waktuEnkripsi) {
+        function bukaModalDekripsi(filePath, modelType, modelId, namaDokumen, kodeLaporan, ukuranBerkas, waktuEnkripsi, namaOriginal, namaRda, waktuDekripsiTerakhir) {
             document.getElementById('modal_file_path').value = filePath;
             document.getElementById('modal_model_type').value = modelType;
             document.getElementById('modal_model_id').value = modelId;
             document.getElementById('modalNamaDokumen').textContent = namaDokumen;
-            document.getElementById('modalDokumenSubtitle').textContent = namaDokumen + ' (AES-256)';
+            document.getElementById('modalDokumenSubtitle').textContent = namaDokumen + ' ({{ $laporanAlgo }})';
             document.getElementById('modalKodeLaporan').textContent = kodeLaporan;
+
+            // Metrik Enkripsi (.rda)
+            document.getElementById('modalNamaFileRda').textContent = namaRda || '-';
             document.getElementById('modalUkuranBerkas').textContent = ukuranBerkas || '-';
             document.getElementById('modalWaktuEnkripsi').textContent = waktuEnkripsi || '-';
-            
+
+            // Reset Panel Hasil Dekripsi (Original) — baru terisi setelah proses dekripsi berhasil
+            document.getElementById('modalNamaFileOriginal').textContent = '-';
+            document.getElementById('modalUkuranOriginal').textContent = '-';
+            document.getElementById('modalWaktuDekripsi').textContent = '-';
+
+            const panelLive = document.getElementById('panelHasilDekripsiLive');
+            panelLive.style.background = '#f8fafc';
+            panelLive.style.borderColor = '#cbd5e1';
+
+            const badgeLive = document.getElementById('badgeStatusDekripsiLive');
+            badgeLive.className = 'badge bg-secondary';
+            badgeLive.textContent = 'Menunggu Dekripsi';
+
+            const alertLive = document.getElementById('alertDekripsiBerhasilLive');
+            alertLive.classList.add('d-none');
+            alertLive.classList.remove('d-flex');
+
+            const alertErr = document.getElementById('alertDekripsiErrorLive');
+            alertErr.classList.add('d-none');
+            alertErr.classList.remove('d-flex');
+
             // Reset input password
             const passInput = document.getElementById('modalPasswordInput');
             passInput.value = '';
@@ -1066,41 +1265,107 @@
         document.addEventListener("DOMContentLoaded", function() {
             const form = document.querySelector("#modalDekripsiBerkas form");
             if (form) {
-                form.addEventListener("submit", function() {
+                form.addEventListener("submit", async function(e) {
+                    e.preventDefault();
+
                     const submitBtn = document.getElementById('btnSubmitDekripsiDetail');
                     const originalHtml = submitBtn.innerHTML;
+                    const badgeLive = document.getElementById('badgeStatusDekripsiLive');
+                    const panelLive = document.getElementById('panelHasilDekripsiLive');
+                    const alertLive = document.getElementById('alertDekripsiBerhasilLive');
+                    const alertErr = document.getElementById('alertDekripsiErrorLive');
+                    const alertErrText = document.getElementById('alertDekripsiErrorText');
+
+                    // Reset status sebelum memulai dekripsi
+                    alertLive.classList.add('d-none');
+                    alertLive.classList.remove('d-flex');
+                    alertErr.classList.add('d-none');
+                    alertErr.classList.remove('d-flex');
+
+                    document.getElementById('modalNamaFileOriginal').textContent = '-';
+                    document.getElementById('modalUkuranOriginal').textContent = '-';
+                    document.getElementById('modalWaktuDekripsi').textContent = '-';
+                    panelLive.style.background = '#f8fafc';
+                    panelLive.style.borderColor = '#cbd5e1';
+
                     submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Mendekripsi...';
                     submitBtn.disabled = true;
+                    badgeLive.className = 'badge bg-info text-dark';
+                    badgeLive.textContent = 'Memproses...';
 
-                    let checkInterval = setInterval(function() {
-                        const status = getCookie('crs_decrypt_status');
-                        if (status === 'success') {
-                            clearInterval(checkInterval);
-                            submitBtn.innerHTML = originalHtml;
-                            submitBtn.disabled = false;
+                    try {
+                        const response = await fetch(form.action, {
+                            method: 'POST',
+                            body: new FormData(form),
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
 
-                            const decryptTime = getCookie('crs_decrypt_time') || '-';
-                            const decryptSize = getCookie('crs_decrypt_size') || '-';
+                        if (!response.ok) {
+                            let errMsg = 'Gagal mendekripsi berkas. Periksa kembali password Anda.';
+                            try {
+                                const errJson = await response.json();
+                                if (errJson.error) errMsg = errJson.error;
+                                else if (errJson.message) errMsg = errJson.message;
+                            } catch (_) {}
 
-                            eraseCookie('crs_decrypt_status');
-                            eraseCookie('crs_decrypt_time');
-                            eraseCookie('crs_decrypt_size');
-
-                            const modalForm = bootstrap.Modal.getInstance(document.getElementById('modalDekripsiBerkas'));
-                            if (modalForm) modalForm.hide();
-
-                            document.getElementById('hasilDekripsiWaktuDetail').textContent = decryptTime + ' detik';
-                            document.getElementById('hasilDekripsiUkuranDetail').textContent = decryptSize + ' MB';
-                            var modalHasil = new bootstrap.Modal(document.getElementById('modalHasilDekripsiDetail'));
-                            modalHasil.show();
+                            badgeLive.className = 'badge bg-danger';
+                            badgeLive.textContent = 'Gagal Dekripsi';
+                            alertErrText.textContent = errMsg;
+                            alertErr.classList.remove('d-none');
+                            alertErr.classList.add('d-flex');
+                            return;
                         }
-                    }, 500);
 
-                    setTimeout(function() {
-                        clearInterval(checkInterval);
+                        const decodeHdr = (name, fallback = '-') => {
+                            const val = response.headers.get(name);
+                            return val ? decodeURIComponent(val) : fallback;
+                        };
+
+                        const origName = decodeHdr('X-Decrypt-Orig-Name', 'file_terdekripsi');
+                        const origSize = decodeHdr('X-Decrypt-Orig-Size', '-');
+                        const decryptTime = decodeHdr('X-Decrypt-Time', '-');
+                        const rdaName = decodeHdr('X-Decrypt-Rda-Name', document.getElementById('modalNamaFileRda').textContent);
+                        const encSize = decodeHdr('X-Decrypt-Enc-Size', document.getElementById('modalUkuranBerkas').textContent);
+
+                        const blob = await response.blob();
+
+                        // Update live nama file, ukuran file original, dan waktu proses dekripsi
+                        document.getElementById('modalNamaFileRda').textContent = rdaName;
+                        document.getElementById('modalUkuranBerkas').textContent = encSize;
+                        document.getElementById('modalNamaFileOriginal').textContent = origName;
+                        document.getElementById('modalUkuranOriginal').textContent = origSize;
+                        document.getElementById('modalWaktuDekripsi').textContent = decryptTime;
+
+                        panelLive.style.background = '#ecfdf5';
+                        panelLive.style.borderColor = '#86efac';
+
+                        badgeLive.className = 'badge bg-success';
+                        badgeLive.textContent = 'Dekripsi Berhasil';
+
+                        alertLive.classList.remove('d-none');
+                        alertLive.classList.add('d-flex');
+
+                        // Trigger unduh file original
+                        const downloadUrl = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = downloadUrl;
+                        a.download = origName;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(() => window.URL.revokeObjectURL(downloadUrl), 5000);
+                    } catch (err) {
+                        badgeLive.className = 'badge bg-danger';
+                        badgeLive.textContent = 'Gagal Dekripsi';
+                        alertErrText.textContent = 'Koneksi terputus atau terjadi kesalahan saat mendekripsi berkas.';
+                        alertErr.classList.remove('d-none');
+                        alertErr.classList.add('d-flex');
+                    } finally {
                         submitBtn.innerHTML = originalHtml;
                         submitBtn.disabled = false;
-                    }, 15000);
+                    }
                 });
             }
         });

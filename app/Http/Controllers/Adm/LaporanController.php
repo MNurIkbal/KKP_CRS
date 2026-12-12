@@ -1196,4 +1196,130 @@ class LaporanController extends Controller
             return response()->download($filePath, $downloadFilename);
         }
     }
+
+    /**
+     * Upload / Lengkapi Dokumen Identitas (KTP/KTM) & Dokumen Bukti Kejadian dari Halaman Detail Laporan
+     */
+    public function upload_dokumen(Request $request, $kode)
+    {
+        $laporan = Laporan::where('kode_laporan', $kode)->firstOrFail();
+
+        if (Auth::user()->level === 'pelapor') {
+            $ownerEmail = '';
+            try {
+                $ownerEmail = strtolower(trim(Crypt::decryptString($laporan->email)));
+            } catch (\Exception $e) {
+                $ownerEmail = strtolower(trim((string) $laporan->email));
+            }
+            $isOwner = ($laporan->user_id && (int) $laporan->user_id === (int) Auth::id())
+                || ($ownerEmail !== '' && $ownerEmail === strtolower(trim(Auth::user()->email)));
+
+            if (!$isOwner) {
+                return back()->with('error', 'Anda tidak memiliki izin untuk mengunggah dokumen pada laporan ini.');
+            }
+        }
+
+        $request->validate([
+            'upload_identitas' => 'nullable|file|mimes:png,jpeg,jpg,pdf,zip|max:5120',
+            'upload_bukti' => 'nullable|file|mimes:png,jpeg,jpg,pdf,zip|max:5120',
+        ], [
+            'upload_identitas.mimes' => 'Format Dokumen Identitas harus PNG, JPG, JPEG, PDF, atau ZIP.',
+            'upload_identitas.max' => 'Ukuran Dokumen Identitas maksimal 5 MB.',
+            'upload_bukti.mimes' => 'Format Dokumen Bukti Kejadian harus PNG, JPG, JPEG, PDF, atau ZIP.',
+            'upload_bukti.max' => 'Ukuran Dokumen Bukti Kejadian maksimal 5 MB.',
+        ]);
+
+        if (!$request->hasFile('upload_identitas') && !$request->hasFile('upload_bukti')) {
+            return back()->with('error', 'Pilih minimal satu dokumen (Identitas atau Bukti Kejadian) untuk diunggah.');
+        }
+
+        $pengaturan = PengaturanModel::orderby('id', 'DESC')->first();
+        $sistemAlgo = $pengaturan->aes_algorithm ?? 'AES-128';
+        $hasExistingDoc = !empty($laporan->upload_identitas) || !empty($laporan->upload_bukti);
+        $aesAlgo = $hasExistingDoc && !empty($laporan->aes_algorithm) ? $laporan->aes_algorithm : $sistemAlgo;
+
+        $passwordFile = !empty($laporan->password_file) ? $laporan->password_file : 'CRS2026';
+
+        if ($aesAlgo === 'AES-256') {
+            $aesKey = hash('sha256', $passwordFile, true);
+            $aesEngine = new \App\Helpers\AES256($aesKey);
+        } else {
+            $aesKey = substr(md5($passwordFile), 0, 16);
+            $aesEngine = new \App\Helpers\AES($aesKey);
+        }
+
+        $folderIdentitas = 'uploads/identitas/';
+        $folderBukti = 'uploads/bukti/';
+        $totalEnkripsiTime = is_numeric($laporan->waktu_enkripsi) ? (float) $laporan->waktu_enkripsi : 0;
+        $totalFileSizeBytes = 0;
+
+        ini_set('max_execution_time', -1);
+        ini_set('memory_limit', -1);
+
+        if ($request->hasFile('upload_identitas')) {
+            $file = $request->file('upload_identitas');
+            $fileName = now()->timestamp . '-' . $file->getClientOriginalName();
+            $sourcePath = $file->getPathname();
+            $fileSize = filesize($sourcePath);
+            $totalFileSizeBytes += $fileSize;
+
+            $startTime = microtime(true);
+            $mod = $fileSize % 16;
+            $banyak = ($mod == 0) ? ($fileSize / 16) : ((($fileSize - $mod) / 16) + 1);
+
+            $destinationDir = public_path($folderIdentitas);
+            if (!file_exists($destinationDir)) {
+                mkdir($destinationDir, 0777, true);
+            }
+
+            $fileSource = fopen($sourcePath, 'rb');
+            $fileOutput = fopen(public_path($folderIdentitas . $fileName), 'wb');
+            for ($bawah = 0; $bawah < $banyak; $bawah++) {
+                $data = fread($fileSource, 16);
+                fwrite($fileOutput, $aesEngine->encrypt($data));
+            }
+            fclose($fileSource);
+            fclose($fileOutput);
+            $totalEnkripsiTime += (microtime(true) - $startTime);
+
+            $laporan->upload_identitas = Crypt::encryptString($folderIdentitas . $fileName);
+        }
+
+        if ($request->hasFile('upload_bukti')) {
+            $file = $request->file('upload_bukti');
+            $fileName = now()->timestamp . '-' . $file->getClientOriginalName();
+            $sourcePath = $file->getPathname();
+            $fileSize = filesize($sourcePath);
+            $totalFileSizeBytes += $fileSize;
+
+            $startTime = microtime(true);
+            $mod = $fileSize % 16;
+            $banyak = ($mod == 0) ? ($fileSize / 16) : ((($fileSize - $mod) / 16) + 1);
+
+            $destinationDir = public_path($folderBukti);
+            if (!file_exists($destinationDir)) {
+                mkdir($destinationDir, 0777, true);
+            }
+
+            $fileSource = fopen($sourcePath, 'rb');
+            $fileOutput = fopen(public_path($folderBukti . $fileName), 'wb');
+            for ($bawah = 0; $bawah < $banyak; $bawah++) {
+                $data = fread($fileSource, 16);
+                fwrite($fileOutput, $aesEngine->encrypt($data));
+            }
+            fclose($fileSource);
+            fclose($fileOutput);
+            $totalEnkripsiTime += (microtime(true) - $startTime);
+
+            $laporan->upload_bukti = Crypt::encryptString($folderBukti . $fileName);
+        }
+
+        $laporan->aes_algorithm = $aesAlgo;
+        $laporan->waktu_enkripsi = number_format($totalEnkripsiTime, 3);
+        $existingMB = is_numeric($laporan->ukuran_file) ? (float) $laporan->ukuran_file : 0;
+        $laporan->ukuran_file = number_format($existingMB + ($totalFileSizeBytes / 1048576), 2);
+        $laporan->save();
+
+        return back()->with('success', 'Dokumen berhasil diunggah dan dienkripsi dengan ' . $aesAlgo . '.');
+    }
 }

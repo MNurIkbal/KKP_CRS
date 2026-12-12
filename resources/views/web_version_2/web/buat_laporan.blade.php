@@ -145,8 +145,8 @@
                                         is-invalid
                                     @enderror"
                                     id="upload_identitas" type="file" name="upload_identitas"
-                                    accept=".png,.jpg,.jpeg,.zip" value="{{ old('upload_identitas') }}">
-                                <small>File yang boleh di upload .png .jpeg .zip .jpg dan maksimal file 1 MB</small>
+                                    accept=".png,.jpg,.jpeg,.pdf,.zip" value="{{ old('upload_identitas') }}">
+                                <small>File yang boleh di upload .png, .jpg, .jpeg, .pdf, .zip dan maksimal file 5 MB</small>
                                 <br>
                                 <small id="error_message_dua" style="color: red;">
                                 </small>
@@ -163,9 +163,9 @@
                                     class="form-control @error('upload_bukti')
                                         is-invalid
                                     @enderror"
-                                    id="upload_bukti" type="file" name="upload_bukti" accept=".png,.jpg,.jpeg,.zip"
+                                    id="upload_bukti" type="file" name="upload_bukti" accept=".png,.jpg,.jpeg,.pdf,.zip"
                                     value="{{ old('upload_bukti') }}">
-                                <small>File yang boleh di upload .png .jpeg .zip .jpg dan maksimal file 1 MB</small>
+                                <small>File yang boleh di upload .png, .jpg, .jpeg, .pdf, .zip dan maksimal file 5 MB</small>
                                 <br>
                                 <small id="error_message" style="color: red;"></small>
 
@@ -189,7 +189,13 @@
                                         <i class="fa fa-eye" id="togglePassFileIcon"></i>
                                     </button>
                                 </div>
-                                <small class="text-muted">Password ini <strong>wajib diisi</strong> dan digunakan untuk mengenkripsi berkas identitas & bukti dengan algoritma AES-256. Simpan password ini untuk membuka/mendekripsi dokumen Anda saat dicek.</small>
+                               <div class="alert alert-warning mt-3">
+                                 @php
+                                    $pengaturanAktif = \App\Models\PengaturanModel::orderby('id', 'DESC')->first();
+                                    $activeAlgoLabel = $pengaturanAktif->aes_algorithm ?? 'AES-128';
+                                @endphp
+                                <small class="text-muted">Password ini <strong>wajib diisi</strong> dan digunakan untuk mengenkripsi berkas identitas & bukti dengan algoritma <strong>{{ $activeAlgoLabel }}</strong>. Simpan password ini untuk membuka/mendekripsi dokumen Anda saat dicek.</small>
+                               </div>
                                 @error('password_file')
                                     <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
                                 @enderror
@@ -448,80 +454,55 @@
         $('.pelapors').select2();
     </script>
     <script>
-        document.getElementById('upload_bukti').addEventListener('change', function(event) {
-            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/zip'];
-
+        function validateUploadInput(event, errorElementId) {
+            const allowedTypes = [
+                'image/jpeg',
+                'image/jpg',
+                'image/png',
+                'application/pdf',
+                'application/zip',
+                'application/x-zip-compressed',
+                'application/x-zip'
+            ];
+            const allowedExts = ['jpg', 'jpeg', 'png', 'pdf', 'zip'];
             const maxFiles = 5;
-            const maxSize = 1 * 1024 * 1024; // 1MB
+            const maxSize = 5 * 1024 * 1024; // 5MB
 
             const files = event.target.files;
-            const errorMessage = document.getElementById('error_message');
+            const errorMessage = document.getElementById(errorElementId);
             errorMessage.textContent = '';
 
-            // Cek jumlah file
             if (files.length > maxFiles) {
                 errorMessage.textContent = 'Maksimal upload 5 file saja.';
-                event.target.value = ''; // reset input
+                event.target.value = '';
                 return;
             }
 
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
+                const ext = file.name.split('.').pop().toLowerCase();
 
-                // Cek tipe file
-                if (!allowedTypes.includes(file.type)) {
-                    errorMessage.textContent = 'Hanya file JPG, JPEG,PNG atau PDF yang diperbolehkan.';
+                if (!allowedTypes.includes(file.type) && !allowedExts.includes(ext)) {
+                    errorMessage.textContent = 'Hanya file JPG, JPEG, PNG, PDF, atau ZIP yang diperbolehkan.';
                     event.target.value = '';
                     return;
                 }
 
-                // Cek ukuran file
                 if (file.size > maxSize) {
-                    errorMessage.textContent = `Ukuran file "${file.name}" melebihi 1 MB.`;
+                    errorMessage.textContent = `Ukuran file "${file.name}" melebihi 5 MB.`;
                     event.target.value = '';
                     return;
                 }
             }
 
-            // Semua valid
             errorMessage.textContent = '';
+        }
+
+        document.getElementById('upload_bukti').addEventListener('change', function(event) {
+            validateUploadInput(event, 'error_message');
         });
         document.getElementById('upload_identitas').addEventListener('change', function(event) {
-            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/zip'];
-            const maxFiles = 5;
-            const maxSize = 1 * 1024 * 1024; // 1MB
-
-            const files = event.target.files;
-            const errorMessage = document.getElementById('error_message_dua');
-            errorMessage.textContent = '';
-
-            // Cek jumlah file
-            if (files.length > maxFiles) {
-                errorMessage.textContent = 'Maksimal upload 5 file saja.';
-                event.target.value = ''; // reset input
-                return;
-            }
-
-            for (let i = 0; i < files.length; i++) {
-                const file = files[i];
-
-                // Cek tipe file
-                if (!allowedTypes.includes(file.type)) {
-                    errorMessage.textContent = 'Hanya file JPG, JPEG,PNG atau PDF yang diperbolehkan.';
-                    event.target.value = '';
-                    return;
-                }
-
-                // Cek ukuran file
-                if (file.size > maxSize) {
-                    errorMessage.textContent = `Ukuran file "${file.name}" melebihi 1 MB.`;
-                    event.target.value = '';
-                    return;
-                }
-            }
-
-            // Semua valid
-            errorMessage.textContent = '';
+            validateUploadInput(event, 'error_message_dua');
         });
     </script>
 

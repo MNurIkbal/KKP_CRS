@@ -4,6 +4,8 @@
 @section('content')
 @php
 use Carbon\Carbon;
+$pengaturanAktifDash = \App\Models\PengaturanModel::orderby('id', 'DESC')->first();
+$activeAlgoDash = $pengaturanAktifDash->aes_algorithm ?? 'AES-128';
 @endphp
     <div class="main-content">
 
@@ -57,7 +59,7 @@ use Carbon\Carbon;
                                             </span>
                                             <h2 class="fw-bold text-white mb-2" style="font-size: 26px; text-shadow: 0 2px 8px rgba(0,0,0,0.15);">Selamat Datang, {{ Auth::user()->name }}! 👋</h2>
                                             <p class="mb-4" style="max-width: 620px; font-size: 14.5px; line-height: 1.6; color: rgba(255, 255, 255, 0.9) !important;">
-                                                Pantau perkembangan investigasi laporan pengaduan Anda secara aman, transparan, dan terenkripsi AES-256.
+                                                Pantau perkembangan penanganan laporan pengaduan Anda secara aman, transparan, dan terenkripsi <strong>{{ $activeAlgoDash }}</strong>.
                                             </p>
                                             <div class="d-flex flex-wrap gap-2">
                                                 <a href="{{ url('laporan/form') }}" class="btn btn-light fw-bold px-4 py-2" style="border-radius: 12px; color: #4338ca !important; box-shadow: 0 4px 14px rgba(0,0,0,0.12);">
@@ -275,7 +277,7 @@ use Carbon\Carbon;
                                                 Panel Admin {{ $namaUniv }}
                                             </h2>
                                             <p class="mb-4" style="max-width: 640px; font-size: 14.5px; line-height: 1.6; color: rgba(255, 255, 255, 0.9) !important;">
-                                                Kelola, tindak lanjuti, dan pantau seluruh laporan pengaduan tindak kekerasan di lingkungan kampus Anda secara cepat, transparan, dan terenkripsi AES-256.
+                                                Kelola, tindak lanjuti, dan pantau seluruh laporan pengaduan tindak kekerasan di lingkungan kampus Anda secara cepat, transparan, dan terenkripsi <strong>{{ $activeAlgoDash }}</strong>.
                                             </p>
                                             <div class="d-flex flex-wrap gap-2">
                                                 <a href="{{ route('laporan.index') }}" class="btn btn-light fw-bold px-4 py-2" style="border-radius: 12px; color: #065f46 !important; box-shadow: 0 4px 14px rgba(0,0,0,0.12);">
@@ -500,13 +502,13 @@ use Carbon\Carbon;
                                         <div class="col-lg-8">
                                             <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3 shadow-sm" style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); backdrop-filter: blur(8px);">
                                                 <span class="badge bg-primary px-2 py-1 rounded-pill fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">LLDIKTI WILAYAH III</span>
-                                                <span class="text-white text-xs fw-medium">Pusat Kendali Eksekutif Penanganan Kekerasan</span>
+                                                <span class="text-white text-xs fw-medium">CRS Satgas PPKPT — Sistem Pelaporan & Penanganan Kekerasan</span>
                                             </div>
                                             <h2 class="fw-bold text-white mb-2" style="font-size: 28px; text-shadow: 0 2px 10px rgba(0,0,0,0.3);">
-                                                Selamat Datang, Superadmin {{ Auth::user()->name }}! 🛡️
+                                                Selamat Datang, {{ Auth::user()->name }}! 🛡️
                                             </h2>
                                             <p class="mb-4" style="max-width: 660px; font-size: 14.5px; line-height: 1.6; color: #cbd5e1 !important;">
-                                                Pantau seluruh lalu lintas aduan kekerasan di lingkungan perguruan tinggi, evaluasi progres penanganan kampus mitra, serta pastikan integritas data tersimpan aman dengan proteksi <strong>AES-256 CBC</strong>.
+                                                Pantau seluruh laporan pengaduan kekerasan di lingkungan perguruan tinggi, evaluasi progres penanganan setiap kampus, serta pastikan keamanan berkas dokumen dengan enkripsi <strong>{{ $activeAlgoDash }}</strong>.
                                             </p>
                                             <div class="d-flex flex-wrap gap-2">
                                                 <a href="{{ route('laporan.index') }}" class="btn btn-primary fw-semibold px-4 py-2" style="border-radius: 12px; background: #4f46e5; border-color: #4f46e5; box-shadow: 0 6px 20px rgba(79, 70, 229, 0.45);">
@@ -515,8 +517,8 @@ use Carbon\Carbon;
                                                 <a href="{{ route('adm.dekripsi_berkas') }}" class="btn btn-outline-light fw-medium px-4 py-2" style="border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.4); color: #ffffff !important; backdrop-filter: blur(6px);">
                                                     <i class="fas fa-key me-1 text-warning"></i> Enkripsi & Dekripsi Berkas
                                                 </a>
-                                                <a href="{{ url('admin/universitas') }}" class="btn btn-dark fw-medium px-4 py-2" style="border-radius: 12px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #ffffff !important;">
-                                                    <i class="fas fa-building-columns me-1 text-info"></i> Kampus Mitra ({{ $totalUniv }})
+                                                <a href="{{ url('adm/universitas') }}" class="btn btn-dark fw-medium px-4 py-2" style="border-radius: 12px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #ffffff !important;">
+                                                    <i class="fas fa-building-columns me-1 text-info"></i> Perguruan Tinggi ({{ $totalUniv }})
                                                 </a>
                                             </div>
                                         </div>
@@ -527,9 +529,8 @@ use Carbon\Carbon;
                                                         <i class="fas fa-shield-halved text-white" style="font-size: 26px;"></i>
                                                     </div>
                                                     <div>
-                                                        <div class="text-xs text-uppercase fw-bold text-success" style="letter-spacing: 0.5px;">Sistem Keamanan Aktif</div>
-                                                        <div class="text-white fw-bold" style="font-size: 15px;">AES-256 + HMAC SHA-256</div>
-                                                        <div class="text-muted" style="font-size: 11.5px; color: #94a3b8 !important;">{{ $totalBerkasTerenkripsi }} Berkas Tersandi Aman</div>
+                                                        <div class="text-xs text-uppercase fw-bold text-success" style="letter-spacing: 0.5px;">Enkripsi {{ $activeAlgoDash }} Aktif</div>
+                                                        <div class="text-muted" style="font-size: 11.5px; color: #94a3b8 !important;">{{ $totalBerkasTerenkripsi }} Berkas Terenkripsi (.RDA)</div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -727,9 +728,9 @@ use Carbon\Carbon;
                                     <div class="d-flex align-items-center justify-content-between mb-3">
                                         <div>
                                             <h5 class="fw-bold text-dark mb-1">
-                                                <i class="fas fa-shield-virus text-indigo me-2" style="color: #4f46e5;"></i>Integritas Enkripsi AES-256
+                                                <i class="fas fa-shield-virus text-indigo me-2" style="color: #4f46e5;"></i>Integritas Enkripsi {{ $activeAlgoDash }}
                                             </h5>
-                                            <p class="text-muted mb-0 text-sm">Status proteksi cipher dan privasi data pelapor</p>
+                                            <p class="text-muted mb-0 text-sm">Status proteksi enkripsi dan privasi berkas laporan</p>
                                         </div>
                                         <a href="{{ route('adm.dekripsi_berkas') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
                                             Buka Berkas Enkripsi <i class="fas fa-arrow-right ms-1"></i>
@@ -739,9 +740,9 @@ use Carbon\Carbon;
                                     <div class="p-3 mb-3 rounded-4" style="background: #f8fafc; border: 1px solid #e2e8f0;">
                                         <div class="row g-3 text-center">
                                             <div class="col-4 border-end">
-                                                <div class="text-muted text-xs text-uppercase fw-bold">Algoritma</div>
-                                                <div class="fw-bold text-dark mt-1" style="font-size: 15px;">AES-256-CBC</div>
-                                                <span class="badge bg-success-subtle text-success text-xs rounded-pill">Standar Militer</span>
+                                                <div class="text-muted text-xs text-uppercase fw-bold">Algoritma Aktif</div>
+                                                <div class="fw-bold text-dark mt-1" style="font-size: 15px;">{{ $activeAlgoDash }}</div>
+                                                <span class="badge bg-success-subtle text-success text-xs rounded-pill">Sesuai Pengaturan</span>
                                             </div>
                                             <div class="col-4 border-end">
                                                 <div class="text-muted text-xs text-uppercase fw-bold">Total File Tersandi</div>
