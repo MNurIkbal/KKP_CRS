@@ -947,6 +947,34 @@ class HomeController extends Controller
             ? number_format($encBytes / 1048576, 2) . ' MB (' . number_format($encBytes) . ' bytes)'
             : number_format($encBytes / 1024, 2) . ' KB (' . number_format($encBytes) . ' bytes)';
 
+        // Simpan / update hasil dekripsi per dokumen ke database
+        try {
+            \App\Models\HasilDekripsiModel::ensureTableExists();
+            $docType = 'log';
+            if ($modelType === 'laporan') {
+                $docType = str_contains(str_replace('\\', '/', $filePath), 'uploads/identitas/')
+                    ? 'identitas'
+                    : 'bukti';
+            }
+            \App\Models\HasilDekripsiModel::updateOrCreate(
+                [
+                    'model_type' => $modelType,
+                    'model_id' => (string) $modelId,
+                    'doc_type' => $docType,
+                ],
+                [
+                    'nama_file_rda' => $rdaFileName,
+                    'ukuran_file_rda' => $encSizeFormatted,
+                    'nama_file_original' => $cleanOrigName,
+                    'ukuran_file_original' => $origSizeFormatted,
+                    'waktu_dekripsi' => $timeTaken . ' detik',
+                    'aes_algorithm' => $fileAlgo,
+                ]
+            );
+        } catch (\Exception $e) {
+            // Abaikan jika gagal menyimpan histori dekripsi agar pengunduhan tetap berjalan
+        }
+
         // Return file download with metrics headers & unencrypted cookies ($replace = false agar tidak saling menimpa)
         return response($plainContent)
             ->header('Cache-Control', 'no-cache private')

@@ -72,6 +72,8 @@
                             $lokasiVal = $decryptVal($laporan->lokasi_kejadian);
                             $ketVal = $laporan->ket ? $decryptVal($laporan->ket) : null;
                             $kronologiVal = $decryptVal($laporan->kronologi_kejadian);
+                            $namaPendampingVal = $decryptVal($laporan->nama_pendamping);
+                            $noHpPendampingVal = $decryptVal($laporan->no_wa_pendamping);
 
                             $tglKejadian = '-';
                             try {
@@ -219,6 +221,26 @@
                                 </div>
                             @endif
 
+                            <!-- Data Pendamping -->
+                            <div class="col-md-6 col-sm-6">
+                                <div class="p-3 rounded-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                                    <small class="text-secondary fw-semibold d-block">Nama Pendamping</small>
+                                    <span class="fw-bold {{ $namaPendampingVal !== '-' ? 'text-dark' : 'text-muted' }}">
+                                        <i class="fas fa-user-shield text-primary me-1"></i>
+                                        {{ $namaPendampingVal }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="col-md-6 col-sm-6">
+                                <div class="p-3 rounded-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                                    <small class="text-secondary fw-semibold d-block">No. HP / WA Pendamping</small>
+                                    <span class="fw-bold {{ $noHpPendampingVal !== '-' ? 'text-dark' : 'text-muted' }}">
+                                        <i class="fas fa-phone text-success me-1"></i>
+                                        {{ $noHpPendampingVal }}
+                                    </span>
+                                </div>
+                            </div>
+
                             <!-- File Lampiran Identitas & Bukti -->
                             @php
                                 $identitasSize = '-';
@@ -306,7 +328,7 @@
                                             </a>
                                             @if ($isAlgoMatch)
                                                 <button type="button" 
-                                                    onclick="bukaModalDekripsi('{{ $laporan->upload_identitas }}', 'laporan', '{{ $laporan->id }}', 'Dokumen Identitas (KTP/KTM)', '{{ $laporan->kode_laporan }}', '{{ $identitasSizeDetail }}', '{{ $waktuEnkripsiLaporan }}', '{{ addslashes($identitasName ?? '-') }}', '{{ addslashes($identitasRdaName) }}', '{{ $waktuDekripsiLaporan }}')"
+                                                    onclick="bukaModalDekripsi('{{ $laporan->upload_identitas }}', 'laporan', '{{ $laporan->id }}', 'Dokumen Identitas (KTP/KTM)', '{{ $laporan->kode_laporan }}', '{{ $identitasSizeDetail }}', '{{ $waktuEnkripsiLaporan }}', '{{ addslashes($identitasName ?? '-') }}', '{{ addslashes($identitasRdaName) }}', '{{ $waktuDekripsiLaporan }}', 'identitas')"
                                                     class="btn btn-sm btn-success shadow-sm"
                                                     title="Dekripsi Berkas Identitas dengan Kunci">
                                                     <i class="fas fa-key me-1"></i> Dekripsi
@@ -359,7 +381,7 @@
                                             </a>
                                             @if ($isAlgoMatch)
                                                 <button type="button" 
-                                                    onclick="bukaModalDekripsi('{{ $laporan->upload_bukti }}', 'laporan', '{{ $laporan->id }}', 'Dokumen Bukti Kejadian', '{{ $laporan->kode_laporan }}', '{{ $buktiSizeDetail }}', '{{ $waktuEnkripsiLaporan }}', '{{ addslashes($buktiName ?? '-') }}', '{{ addslashes($buktiRdaName) }}', '{{ $waktuDekripsiLaporan }}')"
+                                                    onclick="bukaModalDekripsi('{{ $laporan->upload_bukti }}', 'laporan', '{{ $laporan->id }}', 'Dokumen Bukti Kejadian', '{{ $laporan->kode_laporan }}', '{{ $buktiSizeDetail }}', '{{ $waktuEnkripsiLaporan }}', '{{ addslashes($buktiName ?? '-') }}', '{{ addslashes($buktiRdaName) }}', '{{ $waktuDekripsiLaporan }}', 'bukti')"
                                                     class="btn btn-sm btn-success shadow-sm"
                                                     title="Dekripsi Berkas Bukti dengan Kunci">
                                                     <i class="fas fa-key me-1"></i> Dekripsi
@@ -395,7 +417,7 @@
                                         <i class="fas fa-microchip fs-4 text-primary"></i>
                                     </div>
                                     <div>
-                                        <h6 class="fw-bold text-dark mb-1">Analisis Logika & Cara Kerja Kriptografi AES-256</h6>
+                                        <h6 class="fw-bold text-dark mb-1">Analisis Logika & Cara Kerja Kriptografi {{ $laporanAlgo }}</h6>
                                         <p class="text-muted mb-0 small">Pelajari tahapan matematis (SubBytes, ShiftRows, MixColumns, AddRoundKey) dan dekonstruksi blok file laporan ini.</p>
                                     </div>
                                 </div>
@@ -728,6 +750,10 @@
                                                 <label for="password_file">Password Enkripsi File <span class="text-danger">*</span></label>
                                                 <input type="password" name="password_file" id="password_file"
                                                     class="form-control" required placeholder="Masukkan password untuk enkripsi">
+                                                <small class="text-muted d-block mt-1">
+                                                    <i class="fas fa-shield-halved text-primary me-1"></i>
+                                                    File log akan otomatis dienkripsi menggunakan algoritma aktif: <strong class="text-primary">{{ $sistemAlgo }}</strong>.
+                                                </small>
                                                 @error('password_file')
                                                     <small>{{ $message }}</small>
                                                 @enderror
@@ -821,11 +847,35 @@
 
                                             <td>
                                                 @if ($data->upload_file)
-                                                    <button type="button" 
-                                                        onclick="bukaModalDekripsi('{{ $data->upload_file }}', 'log', '{{ $data->id }}', 'Berkas Log Tindak Lanjut', '{{ $laporan->kode_laporan }}')"
-                                                        class="btn btn-primary" title="Dekripsi Berkas Log">
-                                                        <i class="fas fa-download"></i>
-                                                    </button>
+                                                    @php
+                                                        $logAlgo = $data->aes_algorithm ?? 'AES-128';
+                                                        $logSizeDetail = '-';
+                                                        $logOrigName = '-';
+                                                        $logRdaName = '-';
+                                                        try {
+                                                            $lpPath = Illuminate\Support\Facades\Crypt::decryptString($data->upload_file);
+                                                            $logOrigName = preg_replace('/^\d+-/', '', basename($lpPath));
+                                                            $logRdaName = pathinfo($logOrigName, PATHINFO_FILENAME) . '.rda';
+                                                            if (file_exists(public_path($lpPath))) {
+                                                                $lsz = filesize(public_path($lpPath));
+                                                                $lszFmt = $lsz >= 1048576 ? number_format($lsz / 1048576, 2) . ' MB' : number_format($lsz / 1024, 1) . ' KB';
+                                                                $logSizeDetail = $lszFmt . ' (' . number_format($lsz) . ' bytes)';
+                                                            }
+                                                        } catch (\Exception $e) {}
+                                                        $logWaktuEnk = $data->waktu_enkripsi ? $data->waktu_enkripsi . ' detik' : '-';
+                                                        $logWaktuDek = $data->waktu_dekripsi ? $data->waktu_dekripsi . ' detik' : '-';
+                                                    @endphp
+                                                    <div class="d-flex align-items-center gap-1">
+                                                        <a href="{{ route('adm.download_berkas_enkripsi', ['path' => $data->upload_file]) }}"
+                                                           class="btn btn-sm btn-dark" title="Unduh Ciphertext (.rda)">
+                                                            <i class="fas fa-file-code text-warning"></i>
+                                                        </a>
+                                                        <button type="button" 
+                                                            onclick="bukaModalDekripsi('{{ $data->upload_file }}', 'log', '{{ $data->id }}', 'Berkas Log Tindak Lanjut', '{{ $laporan->kode_laporan }}', '{{ $logSizeDetail }}', '{{ $logWaktuEnk }}', '{{ addslashes($logOrigName) }}', '{{ addslashes($logRdaName) }}', '{{ $logWaktuDek }}', 'log', '{{ $logAlgo }}')"
+                                                            class="btn btn-sm btn-primary" title="Dekripsi Berkas Log ({{ $logAlgo }})">
+                                                            <i class="fas fa-key"></i>
+                                                        </button>
+                                                    </div>
                                                 @else
                                                     <a href="#" class="btn btn-danger ">
                                                         <i class="fas fa-eye-slash"></i>
@@ -1195,31 +1245,49 @@
 
 @push('js')
     <script>
-        function bukaModalDekripsi(filePath, modelType, modelId, namaDokumen, kodeLaporan, ukuranBerkas, waktuEnkripsi, namaOriginal, namaRda, waktuDekripsiTerakhir) {
+        const savedDecryptMap = @json($hasilDekripsiMap ?? []);
+        let activeDecryptKey = null;
+
+        function bukaModalDekripsi(filePath, modelType, modelId, namaDokumen, kodeLaporan, ukuranBerkas, waktuEnkripsi, namaOriginal, namaRda, waktuDekripsiTerakhir, docType, algoLabel) {
+            const resolvedDocType = docType || (modelType === 'log' ? 'log' : 'bukti');
+            const resolvedAlgo = algoLabel || '{{ $laporanAlgo }}';
+            activeDecryptKey = modelType + ':' + modelId + ':' + resolvedDocType;
+            const saved = savedDecryptMap[activeDecryptKey] || null;
+
             document.getElementById('modal_file_path').value = filePath;
             document.getElementById('modal_model_type').value = modelType;
             document.getElementById('modal_model_id').value = modelId;
             document.getElementById('modalNamaDokumen').textContent = namaDokumen;
-            document.getElementById('modalDokumenSubtitle').textContent = namaDokumen + ' ({{ $laporanAlgo }})';
+            document.getElementById('modalDokumenSubtitle').textContent = namaDokumen + ' (' + resolvedAlgo + ')';
+            document.getElementById('modalAlgoritmaBadge').textContent = resolvedAlgo;
             document.getElementById('modalKodeLaporan').textContent = kodeLaporan;
 
             // Metrik Enkripsi (.rda)
-            document.getElementById('modalNamaFileRda').textContent = namaRda || '-';
-            document.getElementById('modalUkuranBerkas').textContent = ukuranBerkas || '-';
+            document.getElementById('modalNamaFileRda').textContent = (saved && saved.nama_file_rda) ? saved.nama_file_rda : (namaRda || '-');
+            document.getElementById('modalUkuranBerkas').textContent = (saved && saved.ukuran_file_rda) ? saved.ukuran_file_rda : (ukuranBerkas || '-');
             document.getElementById('modalWaktuEnkripsi').textContent = waktuEnkripsi || '-';
 
-            // Reset Panel Hasil Dekripsi (Original) — baru terisi setelah proses dekripsi berhasil
-            document.getElementById('modalNamaFileOriginal').textContent = '-';
-            document.getElementById('modalUkuranOriginal').textContent = '-';
-            document.getElementById('modalWaktuDekripsi').textContent = '-';
-
             const panelLive = document.getElementById('panelHasilDekripsiLive');
-            panelLive.style.background = '#f8fafc';
-            panelLive.style.borderColor = '#cbd5e1';
-
             const badgeLive = document.getElementById('badgeStatusDekripsiLive');
-            badgeLive.className = 'badge bg-secondary';
-            badgeLive.textContent = 'Menunggu Dekripsi';
+
+            // Tampilkan data tersimpan dari DB jika dokumen ini sudah pernah didekripsi
+            if (saved) {
+                document.getElementById('modalNamaFileOriginal').textContent = saved.nama_file_original || '-';
+                document.getElementById('modalUkuranOriginal').textContent = saved.ukuran_file_original || '-';
+                document.getElementById('modalWaktuDekripsi').textContent = saved.waktu_dekripsi || '-';
+                panelLive.style.background = '#ecfdf5';
+                panelLive.style.borderColor = '#86efac';
+                badgeLive.className = 'badge bg-success';
+                badgeLive.textContent = 'Tersimpan di DB';
+            } else {
+                document.getElementById('modalNamaFileOriginal').textContent = '-';
+                document.getElementById('modalUkuranOriginal').textContent = '-';
+                document.getElementById('modalWaktuDekripsi').textContent = '-';
+                panelLive.style.background = '#f8fafc';
+                panelLive.style.borderColor = '#cbd5e1';
+                badgeLive.className = 'badge bg-secondary';
+                badgeLive.textContent = 'Menunggu Dekripsi';
+            }
 
             const alertLive = document.getElementById('alertDekripsiBerhasilLive');
             alertLive.classList.add('d-none');
@@ -1338,11 +1406,22 @@
                         document.getElementById('modalUkuranOriginal').textContent = origSize;
                         document.getElementById('modalWaktuDekripsi').textContent = decryptTime;
 
+                        // Perbarui cache di halaman agar saat modal dibuka ulang langsung menampilkan hasil terbaru
+                        if (activeDecryptKey) {
+                            savedDecryptMap[activeDecryptKey] = {
+                                nama_file_rda: rdaName,
+                                ukuran_file_rda: encSize,
+                                nama_file_original: origName,
+                                ukuran_file_original: origSize,
+                                waktu_dekripsi: decryptTime
+                            };
+                        }
+
                         panelLive.style.background = '#ecfdf5';
                         panelLive.style.borderColor = '#86efac';
 
                         badgeLive.className = 'badge bg-success';
-                        badgeLive.textContent = 'Dekripsi Berhasil';
+                        badgeLive.textContent = 'Dekripsi Berhasil & Tersimpan';
 
                         alertLive.classList.remove('d-none');
                         alertLive.classList.add('d-flex');

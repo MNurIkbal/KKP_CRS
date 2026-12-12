@@ -33,7 +33,7 @@
                                             <div class="form-check p-3 border rounded-3 h-100" style="background: {{ ($pengaturan->aes_algorithm ?? 'AES-128') == 'AES-128' ? '#eff6ff; border-color: #3b82f6 !important;' : '#ffffff;' }}">
                                                 <input class="form-check-input ms-0 me-2" type="radio" name="aes_algorithm" id="algo_aes_128" value="AES-128" {{ ($pengaturan->aes_algorithm ?? 'AES-128') == 'AES-128' ? 'checked' : '' }}>
                                                 <label class="form-check-label fw-bold text-dark" for="algo_aes_128">
-                                                    AES-128 bit <span class="badge bg-primary ms-1">10 Putaran</span>
+                                                    AES-128 bit 
                                                 </label>
                                                 <div class="text-muted mt-1" style="font-size: 12px;">
                                                     Kunci 16 bytes (128-bit), 10 Round. Komputasi sangat cepat dan efisien untuk berkas dokumen standar.
@@ -44,7 +44,7 @@
                                             <div class="form-check p-3 border rounded-3 h-100" style="background: {{ ($pengaturan->aes_algorithm ?? '') == 'AES-256' ? '#eff6ff; border-color: #3b82f6 !important;' : '#ffffff;' }}">
                                                 <input class="form-check-input ms-0 me-2" type="radio" name="aes_algorithm" id="algo_aes_256" value="AES-256" {{ ($pengaturan->aes_algorithm ?? '') == 'AES-256' ? 'checked' : '' }}>
                                                 <label class="form-check-label fw-bold text-dark" for="algo_aes_256">
-                                                    AES-256 bit <span class="badge bg-success ms-1">14 Putaran (Standar Militer)</span>
+                                                    AES-256 bit
                                                 </label>
                                                 <div class="text-muted mt-1" style="font-size: 12px;">
                                                     Kunci 32 bytes (256-bit SHA-256), 14 Round FIPS 197. Tingkat keamanan enkripsi tertinggi dan tahan komputasi kuantum.

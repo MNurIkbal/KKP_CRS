@@ -627,7 +627,31 @@
                 </style>
 
 
-                <div class="d-flex align-items-center">
+                <div class="d-flex align-items-center gap-2">
+
+                    @php
+                        $navPengaturan = \App\Models\PengaturanModel::orderby('id', 'DESC')->first();
+                        $navActiveAlgo = $navPengaturan->aes_algorithm ?? 'AES-128';
+                        $isAes256Nav = ($navActiveAlgo === 'AES-256');
+                    @endphp
+                    @if (Auth::user()->level == 'superadmin')
+                        <a href="{{ url('adm/pengaturan') }}"
+                           title="Algoritma Enkripsi Aktif: {{ $navActiveAlgo }} (Klik untuk ubah di Pengaturan)"
+                           class="d-inline-flex align-items-center gap-2 text-decoration-none px-3 py-1 rounded-pill"
+                           style="background: {{ $isAes256Nav ? '#ecfdf5' : '#eef2ff' }}; border: 1px solid {{ $isAes256Nav ? '#6ee7b7' : '#c7d2fe' }}; color: {{ $isAes256Nav ? '#047857' : '#4338ca' }}; font-size: 12.5px; font-weight: 700; white-space: nowrap;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: {{ $isAes256Nav ? '#10b981' : '#4f46e5' }}; display: inline-block;"></span>
+                            <i class="fas fa-shield-halved"></i>
+                            <span>{{ $navActiveAlgo }} Aktif</span>
+                        </a>
+                    @else
+                        <span title="Algoritma Enkripsi Aktif: {{ $navActiveAlgo }}"
+                              class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill"
+                              style="background: {{ $isAes256Nav ? '#ecfdf5' : '#eef2ff' }}; border: 1px solid {{ $isAes256Nav ? '#6ee7b7' : '#c7d2fe' }}; color: {{ $isAes256Nav ? '#047857' : '#4338ca' }}; font-size: 12.5px; font-weight: 700; white-space: nowrap;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: {{ $isAes256Nav ? '#10b981' : '#4f46e5' }}; display: inline-block;"></span>
+                            <i class="fas fa-shield-halved"></i>
+                            <span>{{ $navActiveAlgo }} Aktif</span>
+                        </span>
+                    @endif
 
                     <div class="dropdown d-inline-block user-dropdown">
 
@@ -816,13 +840,13 @@
                             @endif
                         @endif
 
-                        @if (Auth::user()->level != 'pelapor')
+                        {{-- @if (Auth::user()->level != 'pelapor')
                             <li>
                                 <a href="{{ route('adm.dekripsi_berkas') }}" class="waves-effect {{ request()->is('adm/dekripsi_berkas*') ? 'active' : '' }}">
                                     <span><i class="fas fa-lock-open text-warning"></i> Enkripsi & Dekripsi</span>
                                 </a>
                             </li>
-                        @endif
+                        @endif --}}
 
                         @if (Auth::user()->level == 'superadmin')
                             <li>

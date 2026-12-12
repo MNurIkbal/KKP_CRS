@@ -721,65 +721,22 @@ $activeAlgoDash = $pengaturanAktifDash->aes_algorithm ?? 'AES-128';
                             </div>
                         </div>
 
-                        <!-- Widget Keamanan Kriptografi AES-256 -->
+                        <!-- Sebaran Laporan per Perguruan Tinggi -->
                         <div class="col-xl-6">
                             <div class="card border-0 shadow-sm h-100" style="border-radius: 20px; background: #ffffff;">
                                 <div class="card-body p-4">
                                     <div class="d-flex align-items-center justify-content-between mb-3">
                                         <div>
                                             <h5 class="fw-bold text-dark mb-1">
-                                                <i class="fas fa-shield-virus text-indigo me-2" style="color: #4f46e5;"></i>Integritas Enkripsi {{ $activeAlgoDash }}
+                                                <i class="fas fa-building-columns text-primary me-2"></i>Sebaran Laporan per Perguruan Tinggi
                                             </h5>
-                                            <p class="text-muted mb-0 text-sm">Status proteksi enkripsi dan privasi berkas laporan</p>
+                                            <p class="text-muted mb-0 text-sm">Jumlah aduan berdasarkan asal kampus / perguruan tinggi</p>
                                         </div>
-                                        <a href="{{ route('adm.dekripsi_berkas') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
-                                            Buka Berkas Enkripsi <i class="fas fa-arrow-right ms-1"></i>
+                                        <a href="{{ url('adm/universitas') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                                            Data Kampus <i class="fas fa-arrow-right ms-1"></i>
                                         </a>
                                     </div>
-
-                                    <div class="p-3 mb-3 rounded-4" style="background: #f8fafc; border: 1px solid #e2e8f0;">
-                                        <div class="row g-3 text-center">
-                                            <div class="col-4 border-end">
-                                                <div class="text-muted text-xs text-uppercase fw-bold">Algoritma Aktif</div>
-                                                <div class="fw-bold text-dark mt-1" style="font-size: 15px;">{{ $activeAlgoDash }}</div>
-                                                <span class="badge bg-success-subtle text-success text-xs rounded-pill">Sesuai Pengaturan</span>
-                                            </div>
-                                            <div class="col-4 border-end">
-                                                <div class="text-muted text-xs text-uppercase fw-bold">Total File Tersandi</div>
-                                                <div class="fw-bold text-indigo mt-1" style="font-size: 17px; color: #4f46e5;">{{ $totalBerkasTerenkripsi }}</div>
-                                                <span class="text-xs text-muted">Identitas & Bukti</span>
-                                            </div>
-                                            <div class="col-4">
-                                                <div class="text-muted text-xs text-uppercase fw-bold">Format File Hasil</div>
-                                                <div class="fw-bold text-dark mt-1" style="font-size: 15px;">.RDA</div>
-                                                <span class="badge bg-primary-subtle text-primary text-xs rounded-pill">Ciphertext</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="list-group list-group-flush">
-                                        <div class="list-group-item px-0 py-2 border-0 d-flex align-items-center justify-content-between">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <i class="fas fa-circle-check text-success"></i>
-                                                <span class="text-sm fw-medium text-dark">Enkripsi Database Dinamis (Data Pelapor)</span>
-                                            </div>
-                                            <span class="badge bg-light text-muted">Aktif</span>
-                                        </div>
-                                        <div class="list-group-item px-0 py-2 border-0 d-flex align-items-center justify-content-between">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <i class="fas fa-circle-check text-success"></i>
-                                                <span class="text-sm fw-medium text-dark">Audit Durasi Enkripsi & Ukuran Berkas Realtime</span>
-                                            </div>
-                                            <span class="badge bg-light text-muted">Tersimpan di DB</span>
-                                        </div>
-                                        <div class="list-group-item px-0 py-2 border-0 d-flex align-items-center justify-content-between">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <i class="fas fa-circle-check text-success"></i>
-                                                <span class="text-sm fw-medium text-dark">Simulasi Deep-Dive Tracing Byte Cipher</span>
-                                            </div>
-                                            <span class="badge bg-light text-muted">10 Putaran Lengkap</span>
-                                        </div>
-                                    </div>
+                                    <div id="superadminUnivChart" style="min-height: 290px;"></div>
                                 </div>
                             </div>
                         </div>
@@ -1278,6 +1235,66 @@ $activeAlgoDash = $pengaturanAktifDash->aes_algorithm ?? 'AES-128';
 
             var superBarChart = new ApexCharts(document.querySelector("#superadminBarChart"), superBarOptions);
             superBarChart.render();
+
+            // 4. Superadmin Column Chart (Sebaran Laporan per Perguruan Tinggi)
+            const superUnivData = @json($univCounts);
+            const univCategories = Object.keys(superUnivData);
+            const univValues = Object.values(superUnivData);
+
+            var superUnivOptions = {
+                series: [{
+                    name: 'Jumlah Laporan',
+                    data: univValues.length > 0 ? univValues : [0]
+                }],
+                chart: {
+                    type: 'bar',
+                    height: 290,
+                    toolbar: { show: false }
+                },
+                plotOptions: {
+                    bar: {
+                        borderRadius: 8,
+                        columnWidth: '45%',
+                        distributed: true
+                    }
+                },
+                colors: ['#4f46e5', '#0284c7', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#14b8a6', '#6366f1'],
+                dataLabels: {
+                    enabled: true,
+                    style: { fontSize: '12px', fontWeight: 700, colors: ['#1e293b'] },
+                    offsetY: -20
+                },
+                xaxis: {
+                    categories: univCategories.length > 0 ? univCategories : ['Belum Ada Data'],
+                    labels: {
+                        style: { colors: '#475569', fontSize: '11.5px', fontWeight: 500 },
+                        trim: true,
+                        maxHeight: 60
+                    },
+                    axisBorder: { show: false },
+                    axisTicks: { show: false }
+                },
+                yaxis: {
+                    min: 0,
+                    forceNiceScale: true,
+                    labels: {
+                        style: { colors: '#64748b', fontSize: '12px' },
+                        formatter: function(val) { return Math.floor(val); }
+                    }
+                },
+                grid: {
+                    borderColor: '#f1f5f9',
+                    strokeDashArray: 4
+                },
+                legend: { show: false },
+                tooltip: {
+                    theme: 'dark',
+                    y: { formatter: function(val) { return val + " Laporan"; } }
+                }
+            };
+
+            var superUnivChart = new ApexCharts(document.querySelector("#superadminUnivChart"), superUnivOptions);
+            superUnivChart.render();
         @endif
     </script>
 

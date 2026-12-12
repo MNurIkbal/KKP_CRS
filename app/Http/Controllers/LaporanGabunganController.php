@@ -319,7 +319,25 @@ class LaporanGabunganController extends Controller
             $fileNameEncrypted = null;
 
             $password_file = $request->input('password_file');
-            $aesKey = substr(md5($password_file), 0, 16);
+            $pengaturanAktif = \App\Models\PengaturanModel::orderby('id', 'DESC')->first();
+            $aesAlgo = $pengaturanAktif->aes_algorithm ?? 'AES-128';
+
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('laporan_log', 'aes_algorithm')) {
+                try {
+                    \Illuminate\Support\Facades\Schema::table('laporan_log', function (\Illuminate\Database\Schema\Blueprint $table) {
+                        $table->string('aes_algorithm', 20)->default('AES-128')->after('password_file');
+                    });
+                } catch (\Exception $e) {}
+            }
+
+            if ($aesAlgo === 'AES-256') {
+                $aesKey = hash('sha256', $password_file, true);
+                $aesEngine = new \App\Helpers\AES256($aesKey);
+            } else {
+                $aesKey = substr(md5($password_file), 0, 16);
+                $aesEngine = new \App\Helpers\AES($aesKey);
+            }
+
             $totalTime = 0;
             $totalSize = 0;
 
@@ -333,9 +351,13 @@ class LaporanGabunganController extends Controller
                 $totalSize += $fileSize;
                 
                 $startTime = microtime(true);
-                $aes = new \App\Helpers\AES($aesKey);
                 $mod = $fileSize % 16;
                 $banyak = ($mod == 0) ? ($fileSize / 16) : ((($fileSize - $mod) / 16) + 1);
+
+                $destinationDir = public_path($this->folderLog);
+                if (!file_exists($destinationDir)) {
+                    mkdir($destinationDir, 0777, true);
+                }
                 
                 $fileSource = fopen($sourcePath, 'rb');
                 $fileOutput = fopen(public_path($this->folderLog . $fileName), 'wb');
@@ -343,7 +365,7 @@ class LaporanGabunganController extends Controller
                 ini_set('memory_limit', -1);
                 for($bawah=0; $bawah<$banyak; $bawah++){
                     $data = fread($fileSource, 16);
-                    $cipher = $aes->encrypt($data);
+                    $cipher = $aesEngine->encrypt($data);
                     fwrite($fileOutput, $cipher);
                 }
                 fclose($fileSource);
@@ -364,9 +386,10 @@ class LaporanGabunganController extends Controller
                 $log->status_laporan = Crypt::encryptString($status_laporan);
                 $log->tgl_batas_proses = $request->tgl_batas_proses;
                 $log->password_file = $password_file; // Store plaintext
+                $log->aes_algorithm = $aesAlgo;
                 
                 if (isset($totalTime) && isset($totalSize) && $totalSize > 0) {
-                    $log->waktu_enkripsi = number_format($totalTime, 2);
+                    $log->waktu_enkripsi = number_format($totalTime, 3);
                     $log->ukuran_file = number_format($totalSize / 1048576, 2);
                 }
 

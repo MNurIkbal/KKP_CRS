@@ -11,16 +11,22 @@
                 <div class="card-body p-4 p-md-5">
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
                         <div class="badge px-3 py-1.5 rounded-pill bg-primary bg-opacity-25 text-white border border-primary border-opacity-50 fw-semibold" style="font-size: 12px; letter-spacing: 0.5px;">
-                            <i class="fas fa-microchip me-1"></i> ANALISIS KRIPTOGRAFI AES & SP-NETWORK
+                            <i class="fas fa-microchip me-1"></i> ANALISIS KRIPTOGRAFI {{ $kriptoInfo['algo'] }} & SP-NETWORK
                         </div>
-                        <a href="{{ route('adm.dekripsi_berkas') }}" class="btn btn-sm btn-light rounded-pill px-3 shadow-sm fw-semibold">
-                            <i class="fas fa-arrow-left me-1"></i> Kembali ke Daftar Berkas
-                        </a>
+                        @if (Auth::user()->level == 'pelapor')
+                            <a href="{{ route('laporan.show', $laporan->kode_laporan) }}" class="btn btn-sm btn-light rounded-pill px-3 shadow-sm fw-semibold">
+                                <i class="fas fa-arrow-left me-1"></i> Kembali ke Detail Laporan
+                            </a>
+                        @else
+                            <a href="{{ route('adm.dekripsi_berkas') }}" class="btn btn-sm btn-light rounded-pill px-3 shadow-sm fw-semibold">
+                                <i class="fas fa-arrow-left me-1"></i> Kembali ke Daftar Berkas
+                            </a>
+                        @endif
                     </div>
-                    <h2 class="fw-bold text-white mb-2">Cara Kerja Enkripsi & Dekripsi AES (Rijndael)</h2>
+                    <h2 class="fw-bold text-white mb-2">Cara Kerja Enkripsi & Dekripsi {{ $kriptoInfo['algo'] }} (Rijndael)</h2>
                     <p class="text-white-50 mb-0" style="font-size: 14.5px; line-height: 1.7; max-width: 900px;">
                         Halaman ini menjelaskan secara transparan alur matematis dan logika transformasi data pada berkas laporan 
-                        <strong class="text-white font-monospace">{{ $laporan->kode_laporan }}</strong>. Seluruh berkas diproses per blok <strong>16 bytes (128-bit)</strong> melalui 10 putaran (rounds) transformasi: <em>SubBytes, ShiftRows, MixColumns</em>, dan <em>AddRoundKey</em>.
+                        <strong class="text-white font-monospace">{{ $laporan->kode_laporan }}</strong> yang dienkripsi menggunakan <strong class="text-white">{{ $kriptoInfo['algo'] }}</strong>. Seluruh berkas diproses per blok <strong>16 bytes (128-bit)</strong> dengan kunci <strong>{{ $kriptoInfo['key_bytes'] }} bytes ({{ $kriptoInfo['key_bits'] }}-bit)</strong> melalui <strong>{{ $kriptoInfo['rounds'] }} putaran (rounds)</strong> transformasi: <em>SubBytes, ShiftRows, MixColumns</em>, dan <em>AddRoundKey</em>.
                     </p>
                 </div>
             </div>
@@ -65,12 +71,12 @@
                 </div>
                 <div class="col-md-3 col-sm-6">
                     <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-white">
-                        <small class="text-muted fw-semibold d-block mb-1">Algoritma & Mode</small>
+                        <small class="text-muted fw-semibold d-block mb-1">Algoritma Digunakan</small>
                         <div class="d-flex align-items-baseline gap-2">
-                            <h4 class="fw-bold text-indigo mb-0" style="color: #4f46e5;">AES-128 / 256</h4>
+                            <h4 class="fw-bold text-indigo mb-0" style="color: #4f46e5;">{{ $kriptoInfo['algo'] }}</h4>
                         </div>
                         <small class="text-muted mt-2 d-block" style="font-size: 11.5px;">
-                            <i class="fas fa-shield-halved me-1"></i>Blok 16 Bytes &middot; Padding PKCS#7
+                            <i class="fas fa-shield-halved me-1"></i>Blok 16 Bytes &middot; {{ $kriptoInfo['rounds'] }} Putaran &middot; Kunci {{ $kriptoInfo['key_bits'] }}-bit
                         </small>
                     </div>
                 </div>
@@ -87,14 +93,20 @@
                                 </div>
                                 <div>
                                     <h5 class="fw-bold mb-0 text-dark">1. Pembangkitan Kunci (Key Scheduling)</h5>
-                                    <small class="text-muted">Transformasi Kata Sandi Pengguna ke 16-byte Secret Key</small>
+                                    <small class="text-muted">Transformasi Kata Sandi Pengguna ke {{ $kriptoInfo['key_bytes'] }}-byte Secret Key ({{ $kriptoInfo['key_bits'] }}-bit)</small>
                                 </div>
                             </div>
                         </div>
                         <div class="card-body p-4">
-                            <p class="text-muted" style="font-size: 13.5px; line-height: 1.6;">
-                                Pada sistem CRS, kata sandi input pelapor dikonversi menjadi representasi nilai hash 128-bit melalui algoritma <em>MD5 Digest</em>, kemudian diambil 16 byte pertama untuk membentuk <strong>State Matrix Kunci (4x4 bytes)</strong>.
-                            </p>
+                            @if ($kriptoInfo['is_aes256'])
+                                <p class="text-muted" style="font-size: 13.5px; line-height: 1.6;">
+                                    Pada laporan ini (<strong>AES-256</strong>), kata sandi input pelapor dikonversi menjadi representasi nilai hash <strong>256-bit (32 bytes)</strong> melalui algoritma <em>SHA-256 Digest</em> sebagai kunci utama yang dijadwalkan ke <strong>14 putaran (rounds)</strong>.
+                                </p>
+                            @else
+                                <p class="text-muted" style="font-size: 13.5px; line-height: 1.6;">
+                                    Pada laporan ini (<strong>AES-128</strong>), kata sandi input pelapor dikonversi menjadi representasi nilai hash melalui algoritma <em>MD5 Digest</em>, kemudian diambil <strong>16 byte pertama (128-bit)</strong> untuk membentuk <strong>State Matrix Kunci (4x4 bytes)</strong> pada <strong>10 putaran (rounds)</strong>.
+                                </p>
+                            @endif
 
                             <div class="p-3 rounded-3 mb-3 bg-light border">
                                 <small class="text-muted fw-semibold d-block mb-1">Password File Input Asli:</small>
@@ -102,13 +114,13 @@
                             </div>
 
                             <div class="p-3 rounded-3 mb-3 bg-light border">
-                                <small class="text-muted fw-semibold d-block mb-1">Hasil MD5 Digest Hash (128-bit):</small>
-                                <span class="font-monospace text-danger fw-bold bg-white px-2 py-1 rounded border d-block text-break">{{ $kriptoInfo['md5_hash'] }}</span>
+                                <small class="text-muted fw-semibold d-block mb-1">Hasil {{ $kriptoInfo['hash_name'] }} Digest Hash ({{ $kriptoInfo['key_bits'] }}-bit):</small>
+                                <span class="font-monospace text-danger fw-bold bg-white px-2 py-1 rounded border d-block text-break">{{ $kriptoInfo['digest_hash'] }}</span>
                             </div>
 
                             <div class="p-3 rounded-3 bg-indigo bg-opacity-10 border border-primary border-opacity-25" style="background: #eef2ff;">
-                                <small class="text-primary fw-semibold d-block mb-1">AES 16-Bytes Key Matrix (Hexadecimal):</small>
-                                <span class="font-monospace text-primary fw-bold bg-white px-2 py-1 rounded border d-block" style="letter-spacing: 1px;">
+                                <small class="text-primary fw-semibold d-block mb-1">{{ $kriptoInfo['algo'] }} {{ $kriptoInfo['key_bytes'] }}-Bytes Key (Hexadecimal):</small>
+                                <span class="font-monospace text-primary fw-bold bg-white px-2 py-1 rounded border d-block text-break" style="letter-spacing: 1px;">
                                     {{ $kriptoInfo['aes_key_hex'] }}
                                 </span>
                             </div>
@@ -292,7 +304,7 @@
                     </div>
                     <div class="card-body p-4">
                         <p class="text-muted mb-4" style="font-size: 13.5px; line-height: 1.6;">
-                            Berikut adalah 16 bytes pertama ($128\text{-bit}$) yang diambil langsung dari berkas ciphertext laporan ini, kemudian dihitung secara bertahap melalui matriks keadaan <em>State Matrix (4x4)</em>:
+                            Berikut adalah 16 bytes pertama (<strong>128-bit</strong>) yang diambil langsung dari berkas ciphertext laporan ini (dienkripsi dengan <strong>{{ $kriptoInfo['algo'] }}</strong>), kemudian dihitung secara bertahap melalui matriks keadaan <em>State Matrix (4x4)</em>:
                         </p>
 
                         <div class="row g-4 text-center">
@@ -314,7 +326,7 @@
                             <!-- Matriks 2: Round Key Matrix -->
                             <div class="col-md-3">
                                 <div class="p-3 rounded-4 bg-light border h-100">
-                                    <small class="text-muted fw-bold text-uppercase d-block mb-2" style="font-size: 11px;">2. Round Key (Kunci AES)</small>
+                                    <small class="text-muted fw-bold text-uppercase d-block mb-2" style="font-size: 11px;">2. Round Key ({{ $kriptoInfo['algo'] }})</small>
                                     <div class="matrix-box p-2 rounded-3 bg-white border mb-2 font-monospace" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: 12px;">
                                         @foreach ($stepTrace['key_matrix'] as $row)
                                             @foreach ($row as $byteVal)

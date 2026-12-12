@@ -83,6 +83,24 @@ class DashboardController extends Controller
                 $kekerasanCounts[$namaKekerasan]++;
             }
 
+            // Sebaran laporan per Perguruan Tinggi / Mitra
+            $univCounts = [];
+            foreach ($allLaporan as $lp) {
+                if ($lp->universitasRel) {
+                    $namaKampus = $lp->universitasRel->nama;
+                } elseif ($lp->mitra == 'Mitra') {
+                    $namaKampus = 'Mitra';
+                } else {
+                    $namaKampus = 'Lainnya';
+                }
+                if (!isset($univCounts[$namaKampus])) {
+                    $univCounts[$namaKampus] = 0;
+                }
+                $univCounts[$namaKampus]++;
+            }
+            arsort($univCounts);
+            $univCounts = array_slice($univCounts, 0, 8, true);
+
             // Status counts untuk donut chart
             $statusCounts = [
                 'Diproses' => $laporandiproses,
@@ -227,6 +245,7 @@ class DashboardController extends Controller
         $superadminMonthly = $superadminMonthly ?? collect([]);
         $statusCounts = $statusCounts ?? [];
         $kekerasanCounts = $kekerasanCounts ?? [];
+        $univCounts = $univCounts ?? [];
         $recentLaporan = $recentLaporan ?? collect([]);
         $laporandiproses = $laporandiproses ?? 0;
         $totalUniv = $totalUniv ?? 0;
@@ -247,6 +266,7 @@ class DashboardController extends Controller
             'superadminMonthly',
             'statusCounts',
             'kekerasanCounts',
+            'univCounts',
             'recentLaporan',
             'namaUniv'
         ));

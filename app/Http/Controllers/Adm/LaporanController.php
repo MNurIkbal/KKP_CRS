@@ -265,7 +265,35 @@ class LaporanController extends Controller
         $jenis = Kekerasan::where('id', $laporan->jenis_kekerasan)->first();
         $identitasDokumen = \App\Models\DokumenIdentitas::where('id', $laporan->jenis_identitas)->first();
 
-        return view('Admin.laporan.detail', compact('logs', 'pagetitle', 'laporan', 'statuslaporan', 'chat', 'universitas', 'jenis', 'identitasDokumen'));
+        $hasilDekripsiMap = [];
+        try {
+            \App\Models\HasilDekripsiModel::ensureTableExists();
+            $logIds = $logs->pluck('id')->map(fn($id) => (string) $id)->toArray();
+            $records = \App\Models\HasilDekripsiModel::where(function ($q) use ($laporan, $logIds) {
+                $q->where(function ($sub) use ($laporan) {
+                    $sub->where('model_type', 'laporan')->where('model_id', (string) $laporan->id);
+                });
+                if (!empty($logIds)) {
+                    $q->orWhere(function ($sub) use ($logIds) {
+                        $sub->where('model_type', 'log')->whereIn('model_id', $logIds);
+                    });
+                }
+            })->get();
+
+            foreach ($records as $rec) {
+                $key = $rec->model_type . ':' . $rec->model_id . ':' . $rec->doc_type;
+                $hasilDekripsiMap[$key] = [
+                    'nama_file_rda' => $rec->nama_file_rda,
+                    'ukuran_file_rda' => $rec->ukuran_file_rda,
+                    'nama_file_original' => $rec->nama_file_original,
+                    'ukuran_file_original' => $rec->ukuran_file_original,
+                    'waktu_dekripsi' => $rec->waktu_dekripsi,
+                    'aes_algorithm' => $rec->aes_algorithm,
+                ];
+            }
+        } catch (\Exception $e) {}
+
+        return view('Admin.laporan.detail', compact('logs', 'pagetitle', 'laporan', 'statuslaporan', 'chat', 'universitas', 'jenis', 'identitasDokumen', 'hasilDekripsiMap'));
     }
 
     public function hapus_logs_laporan(Request $request)
@@ -502,7 +530,29 @@ class LaporanController extends Controller
         $log->tgl_batas_proses = $request->tgl_batas_proses;
         $password_file = $request->input('password_file');
         $log->password_file = $password_file; // Store plaintext to recover key
-        $aesKey = substr(md5($password_file), 0, 16);
+
+        // Ambil algoritma AES aktif dari Pengaturan sistem (AES-128 atau AES-256)
+        $pengaturanAktif = PengaturanModel::orderby('id', 'DESC')->first();
+        $aesAlgo = $pengaturanAktif->aes_algorithm ?? 'AES-128';
+
+        // Pastikan kolom aes_algorithm ada di tabel laporan_log
+        if (!Schema::hasColumn('laporan_log', 'aes_algorithm')) {
+            try {
+                Schema::table('laporan_log', function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->string('aes_algorithm', 20)->default('AES-128')->after('password_file');
+                });
+            } catch (\Exception $e) {}
+        }
+        $log->aes_algorithm = $aesAlgo;
+
+        if ($aesAlgo === 'AES-256') {
+            $aesKey = hash('sha256', $password_file, true); // 32 bytes (256-bit)
+            $aesEngine = new \App\Helpers\AES256($aesKey);
+        } else {
+            $aesKey = substr(md5($password_file), 0, 16); // 16 bytes (128-bit)
+            $aesEngine = new \App\Helpers\AES($aesKey);
+        }
+
         $totalTime = 0;
         $totalSize = 0;
 
@@ -516,9 +566,13 @@ class LaporanController extends Controller
             $totalSize += $fileSize;
 
             $startTime = microtime(true);
-            $aes = new \App\Helpers\AES($aesKey);
             $mod = $fileSize % 16;
             $banyak = ($mod == 0) ? ($fileSize / 16) : ((($fileSize - $mod) / 16) + 1);
+
+            $destinationDir = public_path($this->folderLog);
+            if (!file_exists($destinationDir)) {
+                mkdir($destinationDir, 0777, true);
+            }
 
             $fileSource = fopen($sourcePath, 'rb');
             $fileOutput = fopen(public_path($this->folderLog . $fileName), 'wb');
@@ -526,7 +580,7 @@ class LaporanController extends Controller
             ini_set('memory_limit', -1);
             for($bawah=0; $bawah<$banyak; $bawah++){
                 $data = fread($fileSource, 16);
-                $cipher = $aes->encrypt($data);
+                $cipher = $aesEngine->encrypt($data);
                 fwrite($fileOutput, $cipher);
             }
             fclose($fileSource);
@@ -536,7 +590,7 @@ class LaporanController extends Controller
             $totalTime += ($endTime - $startTime);
 
             $log->upload_file   = Crypt::encryptString($this->folderLog . $fileName);
-            $log->waktu_enkripsi = number_format($totalTime, 2);
+            $log->waktu_enkripsi = number_format($totalTime, 3);
             $log->ukuran_file = number_format($totalSize / 1048576, 2);
         }
 
@@ -583,8 +637,8 @@ class LaporanController extends Controller
             ]);
 
             $sizeInMB = number_format($totalSize / 1048576, 2);
-            $timeInSec = number_format($totalTime, 2);
-            return redirect()->route('laporan.show', $kode_laporan)->with('success', "Log Berhasil Diinput. Enkripsi sukses. Waktu: {$timeInSec}s, Ukuran: {$sizeInMB}MB");
+            $timeInSec = number_format($totalTime, 3);
+            return redirect()->route('laporan.show', $kode_laporan)->with('success', "Log Berhasil Diinput. Enkripsi {$aesAlgo} sukses. Waktu: {$timeInSec}s, Ukuran: {$sizeInMB}MB");
         }
     }
 
@@ -704,8 +758,9 @@ class LaporanController extends Controller
      */
     public function cara_kerja_kriptografi($kode_laporan)
     {
-        $pagetitle = "Cara Kerja Enkripsi & Dekripsi AES-256";
         $laporan = Laporan::where('kode_laporan', $kode_laporan)->firstOrFail();
+        $usedAlgo = !empty($laporan->aes_algorithm) ? $laporan->aes_algorithm : 'AES-128';
+        $pagetitle = "Cara Kerja Enkripsi & Dekripsi " . $usedAlgo;
 
         // Data file identitas
         $fileIdentitasInfo = null;
@@ -766,11 +821,23 @@ class LaporanController extends Controller
             } catch (\Exception $e) {}
         }
 
-        // Analisis kunci enkripsi
-        $keyRaw = $laporan->password_file;
-        $hashMd5 = md5($keyRaw);
-        $aesKey16 = substr($hashMd5, 0, 16);
-        $keyHex = bin2hex($aesKey16);
+        // Analisis kunci enkripsi sesuai algoritma yang digunakan saat enkripsi laporan ini
+        $isAes256 = ($usedAlgo === 'AES-256');
+        $keyRaw = !empty($laporan->password_file) ? $laporan->password_file : 'CRS2026';
+
+        if ($isAes256) {
+            $digestHash = hash('sha256', $keyRaw);
+            $aesKeyBytes = hash('sha256', $keyRaw, true); // 32 bytes (256-bit)
+            $aesEngine = new \App\Helpers\AES256($aesKeyBytes);
+            $round0Key16 = substr($aesKeyBytes, 0, 16);
+        } else {
+            $digestHash = md5($keyRaw);
+            $aesKeyBytes = substr($digestHash, 0, 16); // 16 bytes (128-bit)
+            $aesEngine = new \App\Helpers\AES($aesKeyBytes);
+            $round0Key16 = $aesKeyBytes;
+        }
+        $keyHex = strtoupper(bin2hex($aesKeyBytes));
+        $sBoxHelper = new \App\Helpers\AES(substr(md5($keyRaw), 0, 16));
 
         // Simulasi & Tracing Matematis Blok 1 Riil dari File Terpilih
         $targetTracePath = null;
@@ -787,34 +854,32 @@ class LaporanController extends Controller
             fclose($fp);
 
             if (strlen($block1CipherRaw) == 16) {
-                $aesHelper = new \App\Helpers\AES($aesKey16);
-                
                 // State Matrix Awal Ciphertext (4x4)
                 $cipherHexArray = [];
                 for ($i = 0; $i < 16; $i++) {
                     $cipherHexArray[] = strtoupper(sprintf('%02x', ord($block1CipherRaw[$i])));
                 }
 
-                // Dekripsi 1 blok penuh
-                $plainBlock1 = $aesHelper->decrypt($block1CipherRaw);
+                // Dekripsi 1 blok penuh sesuai algoritma laporan (AES-128 / AES-256)
+                $plainBlock1 = $aesEngine->decrypt($block1CipherRaw);
                 $plainHexArray = [];
                 for ($i = 0; $i < 16; $i++) {
                     $plainHexArray[] = strtoupper(sprintf('%02x', ord($plainBlock1[$i])));
                 }
 
-                // Subkunci Round 0 (Kunci awal)
+                // Subkunci Round 0 (16 byte pertama kunci awal)
                 $keyMatrixHex = [];
                 for ($i = 0; $i < 16; $i++) {
-                    $keyMatrixHex[] = strtoupper(sprintf('%02x', ord($aesKey16[$i])));
+                    $keyMatrixHex[] = strtoupper(sprintf('%02x', ord($round0Key16[$i])));
                 }
 
-                // Simulasi SubBytes putaran pertama pada plaintext
+                // Simulasi SubBytes putaran pertama pada plaintext (S-Box Rijndael standar)
                 $subBytesSimulation = [];
                 for ($i = 0; $i < 16; $i++) {
                     $b = ord($plainBlock1[$i]);
                     $row = ($b >> 4) & 0x0F;
                     $col = $b & 0x0F;
-                    $subBytesSimulation[] = strtoupper(sprintf('%02x', $aesHelper->sBox[$row][$col]));
+                    $subBytesSimulation[] = strtoupper(sprintf('%02x', $sBoxHelper->sBox[$row][$col]));
                 }
 
                 $stepTrace = [
@@ -832,13 +897,19 @@ class LaporanController extends Controller
         }
 
         $kriptoInfo = [
+            'algo' => $usedAlgo,
+            'is_aes256' => $isAes256,
+            'rounds' => $isAes256 ? 14 : 10,
+            'key_bytes' => $isAes256 ? 32 : 16,
+            'key_bits' => $isAes256 ? 256 : 128,
+            'hash_name' => $isAes256 ? 'SHA-256' : 'MD5',
             'raw_password' => $keyRaw,
-            'md5_hash' => $hashMd5,
-            'aes_key_128' => $aesKey16,
-            'aes_key_hex' => chunk_split($keyHex, 2, ' '),
-            'waktu_enkripsi' => $laporan->waktu_enkripsi ?? '0.052',
-            'waktu_dekripsi' => $laporan->waktu_dekripsi ?? '0.048',
-            'ukuran_file' => $laporan->ukuran_file ?? '0.16',
+            'digest_hash' => $digestHash,
+            'md5_hash' => $digestHash,
+            'aes_key_hex' => trim(chunk_split($keyHex, 2, ' ')),
+            'waktu_enkripsi' => $laporan->waktu_enkripsi ?? '0.000',
+            'waktu_dekripsi' => $laporan->waktu_dekripsi ?? '-',
+            'ukuran_file' => $laporan->ukuran_file ?? '0.00',
         ];
 
         return view('Admin.laporan.cara_kerja_kriptografi', compact('pagetitle', 'laporan', 'fileIdentitasInfo', 'fileBuktiInfo', 'kriptoInfo', 'stepTrace'));
