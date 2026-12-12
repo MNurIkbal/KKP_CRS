@@ -160,13 +160,13 @@ class AES256 {
         $count = 0;
         $this->pos_w = 0;
 
-        // Inisialisasi State Matrix 4x4
-        for ($i = 0; $i < 4; $i++) {
-            for ($j = 0; $j < 4; $j++) {
+        // Inisialisasi State Matrix 4x4 (Column-Major sesuai NIST FIPS 197 Section 3.4)
+        for ($col = 0; $col < 4; $col++) {
+            for ($row = 0; $row < 4; $row++) {
                 if ($count < count($data)) {
-                    $this->state[$i][$j] = ord($data[$count]);
+                    $this->state[$row][$col] = ord($data[$count]);
                 } else {
-                    $this->state[$i][$j] = 0; // Zero padding jika blok < 16 bytes
+                    $this->state[$row][$col] = 0; // Zero padding jika blok < 16 bytes
                 }
                 $count++;
             }
@@ -190,10 +190,11 @@ class AES256 {
         $this->state = $this->ShiftRow($this->state);
         $this->state = $this->AddRoundKey($this->state);
 
+        // Konversi State Matrix 4x4 ke output 16 bytes (Column-Major sesuai NIST FIPS 197)
         $cipher = "";
-        for ($i = 0; $i < 4; $i++) {
-            for ($j = 0; $j < 4; $j++) {
-                $cipher .= chr($this->state[$i][$j]);
+        for ($col = 0; $col < 4; $col++) {
+            for ($row = 0; $row < 4; $row++) {
+                $cipher .= chr($this->state[$row][$col]);
             }
         }
 
@@ -211,9 +212,10 @@ class AES256 {
         $count = 0;
         $this->pos_w = (($this->Nr + 1) * 4);
 
-        for ($i = 0; $i < 4; $i++) {
-            for ($j = 0; $j < 4; $j++) {
-                $this->state[$i][$j] = ord($data[$count]);
+        // Inisialisasi State Matrix 4x4 (Column-Major sesuai NIST FIPS 197 Section 3.4)
+        for ($col = 0; $col < 4; $col++) {
+            for ($row = 0; $row < 4; $row++) {
+                $this->state[$row][$col] = ord($data[$count]);
                 $count++;
             }
         }
@@ -246,10 +248,11 @@ class AES256 {
         $this->pos_w = $this->pos_w - 4;
         $this->state = $this->AddRoundKey($this->state);
 
+        // Konversi State Matrix 4x4 ke output 16 bytes (Column-Major sesuai NIST FIPS 197)
         $plain = "";
-        for ($i = 0; $i < 4; $i++) {
-            for ($j = 0; $j < 4; $j++) {
-                $plain .= chr($this->state[$i][$j]);
+        for ($col = 0; $col < 4; $col++) {
+            for ($row = 0; $row < 4; $row++) {
+                $plain .= chr($this->state[$row][$col]);
             }
         }
 
